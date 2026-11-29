@@ -1975,6 +1975,7 @@ mod tests {
                 reach: None,
                 host_keys: vec![],
                 tags: vec!["prod".into()],
+                record_sessions: None,
             }));
             ItemData::Host(h)
         };

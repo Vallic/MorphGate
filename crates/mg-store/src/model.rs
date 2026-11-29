@@ -210,6 +210,10 @@ pub struct HostSource {
     /// person's.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// Whether its sessions are recorded, where its feed decides it: each refresh sets the host's
+    /// `record_sessions` to it, and the editor can't change it. `None`: the person decides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_sessions: Option<bool>,
 }
 
 /// Where a snippet a feed keeps came from: the feed decides it (it's read-only in the app).

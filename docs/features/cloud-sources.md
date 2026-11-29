@@ -31,7 +31,7 @@ A `cloud_source` item (in a personal or team vault):
 | `jump_ref`, `user`, `group_tag` | The jump host for private addresses; who to log in as where a machine doesn't say; group by this tag's or label's value instead |
 | `url`, `token` | A feed's address (`https://`, or `http://` on `localhost`, `127.0.0.1` or `[::1]`: else "a feed's address starts with https://") and the token it's read with (required: "a feed needs the token it's read with") |
 
-A host it keeps carries `source` (`HostSource`): `source_ref`, `external_id` (what a refresh matches on), `label` (the provider's name for it: a host still called that follows renames, one renamed in MorphGate keeps its name), `gone`, `no_sftp`, `no_forwarding`, `state` (`stopped`, `VM deallocated`…), `reach`, and from a feed `host_keys` (its server's keys) and `tags` (the ones the feed gave it, among the host's). A feed's snippet carries `source` (`SnippetSource`: `source_ref`, `external_id`). Lists show "gone from AWS" ("gone from its feed") or the state as a badge, and hide **Files** for `no_sftp` ([Hosts, groups and identities](hosts-groups-identities.md)). For `no_forwarding` the tunnel editor leaves the host out, saving or starting a tunnel through it is refused ("\"{host}\" can't carry tunnels: its cloud's SSH doesn't forward ports"), and the agent isn't forwarded to it ([Port forwarding](port-forwarding.md)).
+A host it keeps carries `source` (`HostSource`): `source_ref`, `external_id` (what a refresh matches on), `label` (the provider's name for it: a host still called that follows renames, one renamed in MorphGate keeps its name), `gone`, `no_sftp`, `no_forwarding`, `state` (`stopped`, `VM deallocated`…), `reach`, and from a feed `host_keys` (its server's keys), `tags` (the ones the feed gave it, among the host's) and `record_sessions` (whether its sessions are recorded, where the feed says). A feed's snippet carries `source` (`SnippetSource`: `source_ref`, `external_id`). Lists show "gone from AWS" ("gone from its feed") or the state as a badge, and hide **Files** for `no_sftp` ([Hosts, groups and identities](hosts-groups-identities.md)). For `no_forwarding` the tunnel editor leaves the host out, saving or starting a tunnel through it is refused ("\"{host}\" can't carry tunnels: its cloud's SSH doesn't forward ports"), and the agent isn't forwarded to it ([Port forwarding](port-forwarding.md)).
 
 ## Where credentials live
 
@@ -119,7 +119,7 @@ The source's card shows the address and the token's last 4 characters ("token �
 | What | On refresh |
 | --- | --- |
 | Follows the provider | Label (until renamed here), host name (a stopped machine keeps its last one), port, user, login and jump commands, the jump host (the source's for private addresses, else none; Vallic's front; a feed's `jump`), the `source` marker (a feed's host keys and state with it) |
-| Stays the person's | Sign-in (key, identity), terminal scheme, VPN, tags, notes, group, agent forwarding, recording, session keeping. A feed's tags are added: the ones it gave before are replaced by the ones it gives now, the person's stay |
+| Stays the person's | Sign-in (key, identity), terminal scheme, VPN, tags, notes, group, agent forwarding, recording, session keeping. A feed's tags are added: the ones it gave before are replaced by the ones it gives now, the person's stay. Recording follows a feed that says `record_sessions`: each refresh sets it, and saving the host keeps the feed's (`host_save`); a feed that stops saying leaves the host as it was, the person's again |
 | A new machine | A new host, in the group of that name (made when missing; none where a feed names none) |
 | No longer listed | `gone` set; listed again, it clears |
 
@@ -154,12 +154,14 @@ A document refused whole changes nothing.
 {
   "version": 1,
   "name": "Ops",
+  "record_sessions": true,
   "hosts": [
     { "id": "bastion-fsn1", "label": "Bastion FSN1", "hostname": "bastion-fsn1.example.net",
       "port": 22, "user": "ops", "group": "Bastions", "host_keys": ["ssh-ed25519 AAAAC3Nza..."] },
     { "id": "server-1234", "label": "acme-prod-1", "hostname": "10.0.12.34", "port": 2222,
       "user": "ops", "group": "Acme", "tags": ["production", "fsn1"], "jump": "bastion-fsn1",
-      "key": "customers", "host_keys": ["ssh-ed25519 AAAAC3Nza..."], "state": "running" }
+      "key": "customers", "host_keys": ["ssh-ed25519 AAAAC3Nza..."], "state": "running",
+      "record_sessions": false }
   ],
   "snippets": [
     { "id": "php-errors", "name": "PHP error log", "body": "podman logs --tail 200 php", "tags": ["diagnostics"] }
@@ -171,6 +173,7 @@ A document refused whole changes nothing.
 | --- | --- |
 | `version` | `1` |
 | `name` | Optional: what the source is called when it's added without a name |
+| `record_sessions` | Optional, `true` or `false` (else the document is refused: "\"record_sessions\" isn't true or false"): whether the feed's hosts are recorded ([Session logs](session-logs.md)), for each host that doesn't say |
 | `id` | Required, unique among the hosts (and among the snippets): 1 to 200 of `A-Z a-z 0-9 . _ : / @ -`. What a refresh matches on, as `external_id` `feed:<id>` |
 | `hostname`, `user` | Required: no whitespace or control characters, no leading `-`, at most 255 bytes |
 | `label` | Optional (control characters out, at most 200 characters); else the `id` |
@@ -181,6 +184,7 @@ A document refused whole changes nothing.
 | `key` | Optional: the label of an SSH key in the vault that a new host signs in with (as an EC2 key pair's name). No match: the source's key (**Its hosts sign in with**), else the SSH agent. Never a key itself |
 | `host_keys` | Optional, at most 16: the server's OpenSSH public keys (`ssh-ed25519`, `ecdsa-sha2-nistp256/384/521`, `ssh-rsa`, `sk-…`; type and base64, a comment after them dropped). They decide the host's key at connect time instead of trust on first use; another key is refused ([SSH connections](ssh-connections.md#keys-a-feed-lists)). Left out, the first connection asks as usual |
 | `state` | Optional: shown as a badge (`stopped`); `running` shows none |
+| `record_sessions` | Optional, `true` or `false` (else the host is skipped): whether its sessions are recorded, over the feed's own. Said here or by the feed, each refresh sets it and the host editor's checkbox is locked; said nowhere, the person decides |
 | `snippets[].id`, `name`, `body`, `tags` | `id` as for hosts; `name` and `body` required; the body at most 64 KiB, with no control characters but newlines and tabs (a terminal reads escape sequences as more than text) |
 
 Unknown fields are ignored and `null` reads as left out. An entry that breaks a rule is skipped and said ("Skipped: server-9: the port isn't 1 to 65535; …"); a host that jumps through a skipped one is skipped too.

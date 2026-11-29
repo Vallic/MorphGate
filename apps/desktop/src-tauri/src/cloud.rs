@@ -681,6 +681,7 @@ fn apply(
             }),
             host_keys: ih.host_keys.clone(),
             tags: ih.tags.clone(),
+            record_sessions: ih.record_sessions,
         };
         match kept.remove(&ih.external_id) {
             Some((id, mut h)) => {
@@ -706,6 +707,11 @@ fn apply(
                     .map(|s| s.tags.clone())
                     .unwrap_or_default();
                 h.tags = merged_tags(&h, &before, &ih.tags);
+                // Where the feed decides recording, it does on every refresh; where it stops
+                // deciding, the host keeps what it had and the person decides again.
+                if let Some(record) = ih.record_sessions {
+                    h.record_sessions = record;
+                }
                 h.source = Some(Box::new(mark(&ih.label)));
                 if h != was {
                     save(v, Some(&id), None, ItemData::Host(h)).map_err(e)?;
@@ -754,7 +760,7 @@ fn apply(
                     jump_ref: source_jump.clone().filter(|_| ih.via.is_none()),
                     vpn_ref: None,
                     theme_ref: None,
-                    record_sessions: false,
+                    record_sessions: ih.record_sessions.unwrap_or(false),
                     tags: ih.tags.clone(),
                     notes: String::new(),
                     group_ref,
@@ -1463,6 +1469,7 @@ mod tests {
             via: None,
             host_keys: vec![],
             tags: vec![],
+            record_sessions: None,
         }
     }
 
@@ -1537,6 +1544,7 @@ mod tests {
             via: None,
             host_keys: vec![],
             tags: vec![],
+            record_sessions: None,
         };
         let first = apply(
             &mut v,
@@ -1608,6 +1616,7 @@ mod tests {
             }),
             host_keys: vec![],
             tags: vec![],
+            record_sessions: None,
         };
         let command = reach_command(&v, &source).unwrap().unwrap();
         assert_eq!(
@@ -1832,5 +1841,83 @@ mod tests {
             })
             .collect();
         assert_eq!(names, ["Uptime"]);
+    }
+
+    /// A feed that says whether its hosts are recorded sets it on every refresh, over the
+    /// person's choice; once it stops saying, the host keeps what it had.
+    #[test]
+    fn a_feed_decides_recording_where_it_says() {
+        let mut v = vault();
+        let target = personal(&v).unwrap();
+        let sid = save(
+            &mut v,
+            None,
+            Some(&target),
+            ItemData::CloudSource(CloudSource {
+                label: "Ops".into(),
+                provider: "feed".into(),
+                url: Some("https://ops.example/feed".into()),
+                token: Some("T".into()),
+                ..CloudSource::default()
+            }),
+        )
+        .unwrap()
+        .id;
+        let doc = |feed: serde_json::Value, web: serde_json::Value| {
+            mg_inventory::feed::parse(
+                "Ops",
+                serde_json::json!({
+                    "version": 1,
+                    "record_sessions": feed,
+                    "hosts": [
+                        { "id": "web", "hostname": "web.example", "user": "ops", "record_sessions": web },
+                        { "id": "db", "hostname": "db.example", "user": "ops" }
+                    ]
+                })
+                .to_string()
+                .as_bytes(),
+            )
+            .unwrap()
+            .hosts
+        };
+        let recorded = |v: &LocalVault| {
+            let mut r: Vec<(String, bool, Option<bool>)> = hosts_of(v, &sid)
+                .into_iter()
+                .map(|(_, h)| {
+                    let decided = h.source.as_ref().and_then(|s| s.record_sessions);
+                    (h.label, h.record_sessions, decided)
+                })
+                .collect();
+            r.sort();
+            r
+        };
+        let row = |l: &str, on: bool, by: Option<bool>| (l.to_owned(), on, by);
+
+        // The whole feed recorded, one host not.
+        apply(&mut v, &sid, &doc(true.into(), false.into())).unwrap();
+        assert_eq!(
+            recorded(&v),
+            [row("db", true, Some(true)), row("web", false, Some(false))]
+        );
+        // The person turns db's off; the next refresh turns it back on.
+        let (db, mut h) = hosts_of(&v, &sid)
+            .into_iter()
+            .find(|(_, h)| h.label == "db")
+            .unwrap();
+        h.record_sessions = false;
+        save(&mut v, Some(&db), None, ItemData::Host(h)).unwrap();
+        apply(&mut v, &sid, &doc(true.into(), false.into())).unwrap();
+        assert_eq!(recorded(&v)[0], row("db", true, Some(true)));
+        // The feed stops saying: the hosts keep what they had, and it's the person's again.
+        apply(
+            &mut v,
+            &sid,
+            &doc(serde_json::Value::Null, serde_json::Value::Null),
+        )
+        .unwrap();
+        assert_eq!(
+            recorded(&v),
+            [row("db", true, None), row("web", false, None)]
+        );
     }
 }
