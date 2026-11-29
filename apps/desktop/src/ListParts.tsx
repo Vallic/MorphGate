@@ -145,6 +145,7 @@ export function Toolbar({
   placeholder,
   label,
   filters,
+  below,
   sel,
   any,
 }: {
@@ -153,9 +154,38 @@ export function Toolbar({
   placeholder: string;
   label: string;
   filters?: ReactNode;
+  /** A row of its own under the search and filters (the Hosts page's team, vault and source);
+   * Select goes at its end. */
+  below?: ReactNode;
   sel: Selection;
   any: boolean;
 }) {
+  const select = any && !sel.on && (
+    <button type="button" className="quiet small-button" onClick={sel.start}>
+      Select
+    </button>
+  );
+  if (below) {
+    return (
+      <div className="ltoolbars">
+        <div className="ltoolbar">
+          <label className="search page-search">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <circle cx="11" cy="11" r="6" />
+              <path d="M20 20l-4.5-4.5" />
+            </svg>
+            <input placeholder={placeholder} aria-label={label} value={query} onChange={(e) => setQuery(e.target.value)} spellCheck={false} />
+          </label>
+          {filters}
+        </div>
+        <div className="ltoolbar">
+          {below}
+          <span className="spacer" />
+          {select}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="ltoolbar">
       <label className="search page-search">
@@ -167,11 +197,7 @@ export function Toolbar({
       </label>
       {filters}
       <span className="spacer" />
-      {any && !sel.on && (
-        <button type="button" className="quiet small-button" onClick={sel.start}>
-          Select
-        </button>
-      )}
+      {select}
     </div>
   );
 }
