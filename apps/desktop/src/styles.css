@@ -3774,6 +3774,29 @@ button.quiet:hover:not(:disabled) {
   gap: 4px;
 }
 
+/* Hosts by team, vault and source. */
+.narrows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+select.small-select.narrow {
+  width: auto;
+  max-width: 220px;
+  height: 28px;
+  padding-block: 0;
+  font-size: 13px;
+}
+
+select.small-select.narrow:not(.on) {
+  color: var(--ink-muted);
+}
+
+select.small-select.narrow.on {
+  border-color: var(--gate-ink);
+}
+
 button.filter {
   height: 28px;
   padding: 0 10px;
@@ -3845,6 +3868,123 @@ select.cell-select {
 
 .add-from .menu {
   width: 320px;
+}
+
+/* "Used by" in a list: a count that opens what it counts. */
+.used-by {
+  min-width: 0;
+}
+
+button.used-by-button {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline dotted var(--ink-muted);
+  text-underline-offset: 3px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.used-by-button:hover,
+button.used-by-button[aria-expanded="true"] {
+  color: var(--gate-ink);
+  text-decoration-color: currentColor;
+}
+
+.menu.used-by-menu {
+  position: fixed;
+  top: auto;
+  right: auto;
+  z-index: 40;
+}
+
+.used-by-head {
+  margin: 6px 8px 2px;
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.used-by-part:first-child .used-by-head {
+  margin-top: 2px;
+}
+
+button.menu-item.used-by-item {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+button.menu-item.used-by-item:hover,
+button.menu-item.used-by-item:focus-visible {
+  background: var(--surface-raised);
+}
+
+.used-by-item > svg {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+.used-by-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* A team vault's contents, under its row. */
+.vault-contents {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vault-part .used-by-head {
+  margin: 0 0 4px;
+}
+
+.vault-part .used-by-head b {
+  margin-left: 4px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.vault-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+button.vault-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+button.vault-item:hover,
+button.vault-item:focus-visible {
+  border-color: var(--gate-ink);
+}
+
+button.vault-item > svg {
+  flex: none;
+  color: var(--ink-muted);
 }
 
 /* Quick connect on the Hosts page. */

@@ -265,6 +265,10 @@ export interface HostView {
     via: CloudReachKind | null;
     /** The feed that lists its host keys (they decide, rather than a pinned key), if one does. */
     listedBy: string | null;
+    /** The source's name ("" if the source is gone). */
+    sourceName: string;
+    /** Whether its sessions are recorded, where its feed decides it (the editor can't). */
+    recordSessions: boolean | null;
   } | null;
   groupId: string | null;
   /** Shared credentials it signs in with. */
@@ -383,6 +387,8 @@ export type KeySource = { kind: "text"; text: string } | { kind: "file"; path: s
 export const hosts = {
   list: () => invoke<HostView[]>("hosts_list"),
   save: (input: HostInput) => invoke<HostView>("host_save", { input }),
+  /** A copy in its vault, its saved password too, named "{label} (copy)"; no cloud source keeps it. */
+  duplicate: (id: string) => invoke<HostView>("host_duplicate", { id }),
   remove: (id: string) => invoke<void>("host_delete", { id }),
   /** Lets this device run the host's proxy command (one that came with the vault). */
   allowProxy: (id: string) => invoke<HostView>("host_allow_proxy", { id }),

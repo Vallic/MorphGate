@@ -24,6 +24,8 @@ interface Props {
   deviceTheme: string;
   onSaved: (host: HostView, connect: boolean) => void;
   onDeleted: () => void;
+  /** A copy was made: its editor. */
+  onDuplicated: (copy: HostView) => void;
   onCancel: () => void;
   onNewKey: () => void;
   /** Opens this host's session logs. */
@@ -42,6 +44,7 @@ export function HostEditor({
   deviceTheme,
   onSaved,
   onDeleted,
+  onDuplicated,
   onCancel,
   onNewKey,
   onLogs,
@@ -62,7 +65,9 @@ export function HostEditor({
   const [cred, setCred] = useState(host?.identityId ?? (host && host.own.user === "" ? "group" : "own"));
   const credential = cred === "group" && !groupIdentity ? "own" : cred;
   const [keepSession, setKeepSession] = useState(host?.own.keepSession ?? false);
-  const [record, setRecord] = useState(host?.recordSessions ?? false);
+  // Where its feed decides recording, the feed's choice, locked.
+  const recordByFeed = host?.source?.recordSessions != null;
+  const [record, setRecord] = useState(host?.source?.recordSessions ?? host?.recordSessions ?? false);
   const orgId = vaults.find((v) => v.id === vaultId)?.orgId ?? null;
   // Whether the team's server and plan keep recordings, asked when they're turned on.
   const [teamKeeps, setTeamKeeps] = useState<{ orgId: string; problem: string | null } | null>(null);
@@ -171,6 +176,18 @@ export function HostEditor({
         notes,
       });
       onSaved(saved, connect);
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  };
+
+  const duplicate = async () => {
+    if (!host) return;
+    setBusy(true);
+    setError("");
+    try {
+      onDuplicated(await hosts.duplicate(host.id));
     } catch (err) {
       setError(errorText(err));
       setBusy(false);
@@ -469,9 +486,14 @@ export function HostEditor({
           </p>
         )}
         <label className="check">
-          <input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} disabled={readOnly} />
+          <input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} disabled={readOnly || recordByFeed} />
           <span>Record sessions into the vault</span>
         </label>
+        {recordByFeed && (
+          <p className="hint">
+            {host?.source?.sourceName || "Its feed"} decides this: {record ? "its sessions are recorded" : "its sessions aren't recorded"}.
+          </p>
+        )}
         {record && (
           <p className="hint">
             What each session prints is saved, encrypted with the vault's key, and synced with it. In a team's vault, everyone who can open
@@ -506,6 +528,11 @@ export function HostEditor({
                 Delete host
               </button>
             ))}
+          {host && !readOnly && !confirmDelete && (
+            <button type="button" disabled={busy} title="A copy of this host as it was last saved, its password too" onClick={() => void duplicate()}>
+              Duplicate
+            </button>
+          )}
           <span className="spacer" />
           <button type="button" onClick={onCancel}>
             Cancel

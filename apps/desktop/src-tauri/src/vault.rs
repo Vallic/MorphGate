@@ -341,6 +341,10 @@ pub struct HostSourceView {
     via: Option<String>,
     /// The feed that lists its host keys (which decide instead of a pinned key), if one does.
     listed_by: Option<String>,
+    /// The source's name (empty if the source is gone).
+    source_name: String,
+    /// Whether its sessions are recorded, where its feed decides it (the editor can't).
+    record_sessions: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -385,6 +389,8 @@ impl HostView {
                 state: s.state,
                 via: s.reach.map(|r| r.kind),
                 listed_by: (!s.host_keys.is_empty()).then(String::new),
+                source_name: String::new(),
+                record_sessions: s.record_sessions,
             }),
             group_id: h.group_ref,
             identity_id: h.identity_ref,
@@ -422,8 +428,9 @@ impl HostView {
         {
             s.provider = c.provider;
             if let Some(by) = s.listed_by.as_mut() {
-                *by = c.label;
+                *by = c.label.clone();
             }
+            s.source_name = c.label;
         }
         Some(view)
     }
@@ -573,7 +580,11 @@ pub fn host_save(vault: State<'_, VaultState>, input: HostInput) -> Result<HostV
         jump_ref: input.jump_id.filter(|j| !j.is_empty()),
         vpn_ref: input.vpn_id.filter(|j| !j.is_empty()),
         theme_ref: input.theme_id.filter(|t| !t.is_empty()),
-        record_sessions: input.record_sessions,
+        // Its feed decides recording where it says, whatever the editor sent.
+        record_sessions: source
+            .as_ref()
+            .and_then(|s| s.record_sessions)
+            .unwrap_or(input.record_sessions),
         tags: input
             .tags
             .into_iter()
@@ -786,6 +797,46 @@ pub fn group_delete(vault: State<'_, VaultState>, id: String) -> Result<(), Stri
     vault.guard()?.delete(&id).map_err(err)?;
     vault.changed();
     Ok(())
+}
+
+/// A copy of host `id` in its vault, everything it says included (its saved password too), named
+/// "{label} (copy)" ("(copy 2)", … where that's taken). The copy is the person's: a cloud
+/// source doesn't keep it, so its host keys and recording are no longer a feed's to decide.
+/// Attachments, tunnels and recordings stay with the original.
+pub(crate) fn duplicate_host(v: &mut LocalVault, id: &str) -> Result<Item, String> {
+    let item = v.item(id).map_err(err)?;
+    let ItemData::Host(mut h) = item.data else {
+        return Err("not a host".into());
+    };
+    let taken: std::collections::HashSet<String> = v
+        .items()
+        .map_err(err)?
+        .into_iter()
+        .filter(|i| i.vault_id == item.vault_id)
+        .filter_map(|i| match i.data {
+            ItemData::Host(h) => Some(h.label),
+            _ => None,
+        })
+        .collect();
+    h.label = (1..)
+        .map(|n| match n {
+            1 => format!("{} (copy)", h.label),
+            n => format!("{} (copy {n})", h.label),
+        })
+        .find(|l| !taken.contains(l))
+        .expect("a free name");
+    h.source = None;
+    save(v, None, Some(&item.vault_id), ItemData::Host(h)).map_err(err)
+}
+
+#[tauri::command]
+pub fn host_duplicate(vault: State<'_, VaultState>, id: String) -> Result<HostView, String> {
+    let mut v = vault.guard()?;
+    let item = duplicate_host(&mut v, &id)?;
+    let view = HostView::of(&v, item).ok_or("not a host")?;
+    drop(v);
+    vault.changed();
+    Ok(view)
 }
 
 #[tauri::command]
@@ -1219,6 +1270,78 @@ pub fn snippet_sent(vault: State<'_, VaultState>, id: String) -> Result<(), Stri
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// A copy keeps everything the host says (its password too) under a free name, in its
+    /// vault, and isn't its cloud source's.
+    #[test]
+    fn duplicating_a_host_copies_it_whole_under_a_new_name() {
+        let mut v = LocalVault::open_in_memory().unwrap().with_kdf_cost(
+            mg_vault::KdfParams::MIN_M_KIB,
+            mg_vault::KdfParams::MIN_T,
+            1,
+        );
+        v.create("correct horse battery").unwrap();
+        let host = Host {
+            label: "db".into(),
+            hostname: "db1".into(),
+            port: 2222,
+            user: "root".into(),
+            auth: HostAuth::Password {
+                password: Some("secret".into()),
+            },
+            jump_ref: None,
+            vpn_ref: None,
+            theme_ref: None,
+            record_sessions: true,
+            tags: vec!["prod".into()],
+            notes: "primary".into(),
+            group_ref: None,
+            identity_ref: None,
+            keep_session: true,
+            forward_agent: false,
+            login_command: None,
+            jump_command: None,
+            proxy_command: None,
+            source: Some(Box::new(mg_store::HostSource {
+                source_ref: "S1".into(),
+                external_id: "feed:db".into(),
+                label: "db".into(),
+                gone: false,
+                no_sftp: false,
+                no_forwarding: false,
+                state: None,
+                reach: None,
+                host_keys: vec![],
+                tags: vec![],
+                record_sessions: Some(true),
+            })),
+        };
+        let original = v.upsert(None, ItemData::Host(host.clone())).unwrap();
+        let first = duplicate_host(&mut v, &original.id).unwrap();
+        let second = duplicate_host(&mut v, &original.id).unwrap();
+        assert_ne!(first.id, original.id);
+        assert_eq!(first.vault_id, original.vault_id);
+        let ItemData::Host(copy) = first.data else {
+            unreachable!()
+        };
+        assert_eq!(
+            copy,
+            Host {
+                label: "db (copy)".into(),
+                source: None,
+                ..host
+            }
+        );
+        let ItemData::Host(again) = second.data else {
+            unreachable!()
+        };
+        assert_eq!(again.label, "db (copy 2)");
+        // The original is as it was.
+        let ItemData::Host(o) = v.item(&original.id).unwrap().data else {
+            unreachable!()
+        };
+        assert_eq!(o.label, "db");
+    }
 
     /// Pins the JSON shapes `src/api.ts` sends and expects.
     #[test]

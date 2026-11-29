@@ -56,6 +56,9 @@ pub struct InventoryHost {
     pub host_keys: Vec<String>,
     /// Tags it comes with (feeds), added to the person's.
     pub tags: Vec<String>,
+    /// Whether its sessions are recorded, where the source decides it (feeds); `None` leaves it
+    /// to the person.
+    pub record_sessions: Option<bool>,
 }
 
 /// How a machine is reached through its cloud: what the command needs (the app builds it).

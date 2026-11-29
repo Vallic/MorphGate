@@ -195,6 +195,7 @@ pub fn run() {
             update::update_install,
             vault::hosts_list,
             vault::host_save,
+            vault::host_duplicate,
             vault::host_delete,
             bulk::items_delete,
             bulk::hosts_set_group,

@@ -4,7 +4,7 @@ A saved host with **Record sessions into the vault** on has what each terminal s
 
 ## Turning it on
 
-`record_sessions` is a field of the host item, set by the checkbox **Record sessions into the vault** in the host editor (not inherited from groups). With it ticked the editor says: "What each session prints is saved, encrypted with the vault's key, and synced with it. In a team's vault, everyone who can open the vault can play it back; hosted MorphGate keeps team recordings on the Business plan." For a host in a team's vault it asks the server (`org_details`) and warns:
+`record_sessions` is a field of the host item, set by the checkbox **Record sessions into the vault** in the host editor (not inherited from groups), unless a feed decides it: a feed's `record_sessions` (for the whole feed, or per host) sets it on every refresh, the checkbox is locked and the editor says "{feed} decides this: its sessions are recorded" ([Cloud sources](cloud-sources.md#the-format-version-1)). With it ticked the editor says: "What each session prints is saved, encrypted with the vault's key, and synced with it. In a team's vault, everyone who can open the vault can play it back; hosted MorphGate keeps team recordings on the Business plan." For a host in a team's vault it asks the server (`org_details`) and warns:
 
 | Server says | Warning |
 | --- | --- |

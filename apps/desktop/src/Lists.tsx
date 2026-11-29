@@ -13,6 +13,7 @@ import {
   describeForward,
   errorText,
   forwards as forwardsApi,
+  hosts as hostsApi,
   PROVIDERS,
   REACH_NAMES,
   vpns as vpnsApi,
@@ -24,12 +25,13 @@ import {
   type HostView,
   type IdentityView,
   type KeyView,
+  type OrgInfo,
   type SnippetView,
   type VaultEntry,
   type VpnView,
 } from "./api";
 import { Icon, type IconName } from "./Icon";
-import { AddFrom, Cell, Chip, Filters, IconAction, NameCell, StatusSq, Table, TextAction, Toolbar, TRow } from "./ListParts";
+import { AddFrom, Cell, Chip, Filters, IconAction, NameCell, StatusSq, Table, TextAction, Toolbar, TRow, UsedBy, type UseOf } from "./ListParts";
 import { MoveButton } from "./Move";
 import { Page } from "./Page";
 import type { LiveState } from "./Sidebar";
@@ -38,6 +40,32 @@ import { mobileOs } from "./mobile/useMobile";
 import { eachOf, outcome, pickOf, SelectBar, useSelection, type Selection } from "./Selection";
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** What uses an item, as "10 hosts, 1 identity" ("Not used yet" when nothing does). */
+function usedByText(counts: [number, string, string?][], none = "Not used yet") {
+  const parts = counts.filter(([n]) => n > 0).map(([n, one, many]) => plural(n, one, many));
+  return parts.length ? parts.join(", ") : none;
+}
+
+/** A host, in a "Used by" menu: it opens the host's editor. */
+const hostUse = (h: HostView, onEdit: (id: string) => void): UseOf => ({
+  id: h.id,
+  kind: "Hosts",
+  label: h.label,
+  sub: `${h.user}@${h.hostname}:${h.port}`,
+  icon: "host",
+  onOpen: () => onEdit(h.id),
+});
+
+/** A group, in a "Used by" menu: it opens the group's page. */
+const groupUse = (g: GroupView, hosts: HostView[], onOpen: (id: string) => void): UseOf => ({
+  id: g.id!,
+  kind: "Groups",
+  label: g.name,
+  sub: plural(hosts.filter((h) => h.groupId === g.id).length, "host"),
+  icon: "group",
+  onOpen: () => onOpen(g.id!),
+});
 
 /** The vault's name, for items in shared vaults. */
 function VaultTag({ vaults, id }: { vaults: VaultEntry[]; id: string | undefined }) {
@@ -235,6 +263,8 @@ function HostRows({ list, things, ...p }: HostRowsProps) {
 interface HostsProps {
   hosts: HostView[];
   groups: GroupView[];
+  /** The teams, to filter by. */
+  orgs: OrgInfo[];
   identities: IdentityView[];
   keys: KeyView[];
   vpns: VpnView[];
@@ -257,22 +287,112 @@ interface HostsProps {
   onClose: () => void;
 }
 
+/** Copies of the hosts, one at a time; what was refused, said. */
+async function duplicateHosts(ids: string[]): Promise<{ done: number; refused: string[] }> {
+  const r = { done: 0, refused: [] as string[] };
+  for (const id of ids) {
+    try {
+      await hostsApi.duplicate(id);
+      r.done += 1;
+    } catch (e) {
+      r.refused.push(errorText(e));
+    }
+  }
+  return r;
+}
+
 const matches = (h: HostView, q: string) => [h.label, h.hostname, h.user, ...h.tags].some((s) => s.toLowerCase().includes(q));
+
+/** A choice of what to show, by one thing each host has (its team, vault or source). */
+interface Narrow {
+  value: string;
+  set: (v: string) => void;
+  label: string;
+  all: string;
+  options: { key: string; label: string; count: number }[];
+}
+
+/** The values the hosts have, with how many have each, in order of `names` (else by name). */
+function counted(hosts: HostView[], key: (h: HostView) => string, name: (k: string) => string, order: string[] = []) {
+  const n = new Map<string, number>();
+  hosts.forEach((h) => n.set(key(h), (n.get(key(h)) ?? 0) + 1));
+  const rank = (k: string) => (order.includes(k) ? order.indexOf(k) : order.length);
+  return [...n.entries()]
+    .map(([k, count]) => ({ key: k, label: name(k), count }))
+    .sort((a, b) => rank(a.key) - rank(b.key) || a.label.localeCompare(b.label));
+}
+
+function NarrowSelect({ n }: { n: Narrow }) {
+  return (
+    <select className={`small-select narrow ${n.value ? "on" : ""}`} aria-label={n.label} value={n.value} onChange={(e) => n.set(e.target.value)}>
+      <option value="">{n.all}</option>
+      {n.options.map((o) => (
+        <option key={o.key} value={o.key}>
+          {o.label} ({o.count})
+        </option>
+      ))}
+    </select>
+  );
+}
 
 export function HostsPage(p: HostsProps) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const [teamChoice, setTeam] = useState("");
+  const [vaultChoice, setVault] = useState("");
+  const [sourceChoice, setSource] = useState("");
   const sel = useSelection();
   const q = query.trim().toLowerCase();
+  // By team, vault and source: each choice narrows the next one's. A choice no host has any more
+  // (they were deleted, or moved) counts as none.
+  const vaultOf = (h: HostView) => p.vaults.find((v) => v.id === h.vaultId);
+  const teamOf = (h: HostView) => vaultOf(h)?.orgId ?? "personal";
+  const sourceOf = (h: HostView) => h.source?.sourceId ?? "none";
+  const team = p.hosts.some((h) => teamOf(h) === teamChoice) ? teamChoice : "";
+  const inTeam = p.hosts.filter((h) => !team || teamOf(h) === team);
+  const vault = inTeam.some((h) => h.vaultId === vaultChoice) ? vaultChoice : "";
+  const inVault = inTeam.filter((h) => !vault || h.vaultId === vault);
+  const source = inVault.some((h) => sourceOf(h) === sourceChoice) ? sourceChoice : "";
+  const inSource = inVault.filter((h) => !source || sourceOf(h) === source);
+  const sourceName = (k: string) => {
+    if (k === "none") return "Not from a source";
+    const h = p.hosts.find((x) => x.source?.sourceId === k)?.source;
+    return h?.sourceName || (h?.provider ? `${h.provider === "feed" ? "A feed" : (PROVIDERS[h.provider]?.name ?? "A cloud")}` : "A removed source");
+  };
+  const narrows: Narrow[] = [
+    {
+      value: team,
+      set: (t) => (setTeam(t), setVault(""), setSource("")),
+      label: "Team",
+      all: "All teams",
+      options: counted(p.hosts, teamOf, (k) => (k === "personal" ? "Personal" : (p.orgs.find((o) => o.id === k)?.name ?? "A team")), ["personal"]),
+    },
+    {
+      value: vault,
+      set: (v) => (setVault(v), setSource("")),
+      label: "Vault",
+      all: "All vaults",
+      options: counted(inTeam, (h) => h.vaultId, (k) => p.vaults.find((v) => v.id === k)?.label ?? "A vault", p.vaults.filter((v) => v.personal).map((v) => v.id)),
+    },
+    {
+      value: source,
+      set: setSource,
+      label: "Source",
+      all: "All sources",
+      options: counted(inVault, sourceOf, sourceName, ["none"]),
+    },
+  ];
+  // A choice shows where there's more than one thing to choose (or one is chosen).
+  const choices = narrows.filter((n) => n.value || n.options.length > 1);
   const connected = p.hosts.filter((h) => p.live.has(h.id)).length;
   // The tags most hosts carry, as filters.
   const tagCounts = new Map<string, number>();
   p.hosts.forEach((h) => h.tags.forEach((t) => tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1)));
   const tags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5);
-  const shown = p.hosts.filter(
+  const shown = inSource.filter(
     (h) => (!q || matches(h, q)) && (filter === "all" || (filter === "connected" ? p.live.has(h.id) : h.tags.includes(filter.slice(4)))),
   );
-  const narrowed = !!q || filter !== "all";
+  const narrowed = !!q || filter !== "all" || !!team || !!vault || !!source;
   const ungrouped = shown.filter((h) => !h.groupId || !p.groups.some((g) => g.id === h.groupId));
   const rows = { things: p, vaults: p.vaults, live: p.live, onConnect: p.onConnect, onShowSession: p.onShowSession, onFiles: p.onFiles, onEdit: p.onEdit, sel };
   return (
@@ -321,16 +441,25 @@ export function HostsPage(p: HostsProps) {
             sel={sel}
             any={p.hosts.length > 0}
             filters={
-              (connected > 0 || tags.length > 0) && (
-                <Filters
-                  value={filter}
-                  onChange={setFilter}
-                  options={[
-                    ...(connected > 0 ? [{ key: "connected", label: "Connected", count: connected }] : []),
-                    ...tags.map(([t, n]) => ({ key: `tag:${t}`, label: t, count: n })),
-                  ]}
-                />
-              )
+              <>
+                {(connected > 0 || tags.length > 0) && (
+                  <Filters
+                    value={filter}
+                    onChange={setFilter}
+                    options={[
+                      ...(connected > 0 ? [{ key: "connected", label: "Connected", count: connected }] : []),
+                      ...tags.map(([t, n]) => ({ key: `tag:${t}`, label: t, count: n })),
+                    ]}
+                  />
+                )}
+                {choices.length > 0 && (
+                  <div className="narrows" role="group" aria-label="Show hosts from">
+                    {choices.map((n) => (
+                      <NarrowSelect key={n.label} n={n} />
+                    ))}
+                  </div>
+                )}
+              </>
             }
           />
           <SelectBar
@@ -339,8 +468,16 @@ export function HostsPage(p: HostsProps) {
             noun={["host", "hosts"]}
             onDelete={bulk.remove}
             onChanged={p.onChanged}
-            more={(ids, vaultId, report) =>
-              vaultId && (
+            more={(ids, vaultId, report) => (
+              <>
+                <button
+                  type="button"
+                  className="secondary small-button"
+                  onClick={() => void duplicateHosts(ids).then((r) => (report(outcome(r, "Duplicated", ["host", "hosts"])), p.onChanged()))}
+                >
+                  Duplicate
+                </button>
+                {vaultId && (
                 <select
                   className="small-select"
                   aria-label="Move to group"
@@ -365,8 +502,9 @@ export function HostsPage(p: HostsProps) {
                     ))}
                   <option value="none">No group</option>
                 </select>
-              )
-            }
+                )}
+              </>
+            )}
           />
           {shown.length === 0 ? (
             <p className="hint page-pad">No hosts match{q ? ` “${query}”` : " this filter"}.</p>
@@ -644,6 +782,9 @@ interface KeysProps {
   vaults: VaultEntry[];
   onOpenKey: (id?: string) => void;
   onEditIdentity: (id?: string) => void;
+  /** From what uses a key or identity. */
+  onEditHost: (id: string) => void;
+  onOpenGroup: (id: string) => void;
   hostCas: HostCaView[];
   onEditHostCa: (id?: string) => void;
   /** The tab open; it's part of the view, so closing an editor returns to it. */
@@ -673,17 +814,21 @@ export function KeysPage(p: KeysProps) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const pickTab = (t: KeysTab) => (sel.stop(), setQuery(""), p.onTab(t));
+  // What uses a key or an identity: its count, and each of them, to open from a menu.
   const keyUse = (k: KeyView) => {
-    const hosts = p.hosts.filter((h) => h.auth.kind === "key" && h.auth.keyId === k.id).length;
-    const ids = p.identities.filter((i) => i.auth.kind === "key" && i.auth.keyId === k.id).length;
-    const parts = [hosts && plural(hosts, "host"), ids && plural(ids, "identity", "identities")].filter(Boolean);
-    return parts.length ? parts.join(", ") : "Not used yet";
+    const hosts = p.hosts.filter((h) => h.auth.kind === "key" && h.auth.keyId === k.id);
+    const ids = p.identities.filter((i) => i.auth.kind === "key" && i.auth.keyId === k.id);
+    const uses: UseOf[] = [
+      ...hosts.map((h) => hostUse(h, p.onEditHost)),
+      ...ids.map((i): UseOf => ({ id: i.id, kind: "Identities", label: i.label, sub: i.user, icon: "identity", onOpen: () => p.onEditIdentity(i.id) })),
+    ];
+    return { text: usedByText([[hosts.length, "host"], [ids.length, "identity", "identities"]]), uses };
   };
   const idUse = (it: IdentityView) => {
-    const hosts = p.hosts.filter((h) => h.identityId === it.id).length;
-    const groups = p.groups.filter((g) => g.identityId === it.id).length;
-    const parts = [hosts && plural(hosts, "host"), groups && plural(groups, "group")].filter(Boolean);
-    return parts.length ? parts.join(", ") : "Not used yet";
+    const hosts = p.hosts.filter((h) => h.identityId === it.id);
+    const groups = p.groups.filter((g) => g.identityId === it.id);
+    const uses: UseOf[] = [...hosts.map((h) => hostUse(h, p.onEditHost)), ...groups.map((g) => groupUse(g, p.hosts, p.onOpenGroup))];
+    return { text: usedByText([[hosts.length, "host"], [groups.length, "group"]]), uses };
   };
   const authText = (it: IdentityView) =>
     it.auth.kind === "key"
@@ -781,7 +926,9 @@ export function KeysPage(p: KeysProps) {
                     }
                   />
                   <Cell className="mono lsub trunc">{k.fingerprint}</Cell>
-                  <Cell className="trunc">{keyUse(k)}</Cell>
+                  <Cell className="trunc">
+                    <UsedBy of={k.label} plain={sel.on} {...keyUse(k)} />
+                  </Cell>
                   <Cell>
                     <CertState k={k} />
                   </Cell>
@@ -805,7 +952,9 @@ export function KeysPage(p: KeysProps) {
                     <span className="mono">{it.user}</span>
                     <span className="muted">· {authText(it)}</span>
                   </Cell>
-                  <Cell className="trunc">{idUse(it)}</Cell>
+                  <Cell className="trunc">
+                    <UsedBy of={it.label} plain={sel.on} {...idUse(it)} />
+                  </Cell>
                 </TRow>
               ))}
             </Table>
@@ -1062,6 +1211,9 @@ interface VpnsProps {
   groups: GroupView[];
   vaults: VaultEntry[];
   onOpen: (id?: string) => void;
+  /** From what uses a VPN. */
+  onEditHost: (id: string) => void;
+  onOpenGroup: (id: string) => void;
   onChanged: () => void;
   onClose: () => void;
 }
@@ -1071,10 +1223,10 @@ export function VpnsPage(p: VpnsProps) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const use = (v: VpnView) => {
-    const hosts = p.hosts.filter((h) => h.vpnId === v.id).length;
-    const groups = p.groups.filter((g) => g.vpnId === v.id).length;
-    const parts = [hosts && plural(hosts, "host"), groups && plural(groups, "group")].filter(Boolean);
-    return parts.length ? parts.join(", ") : "No host yet";
+    const hosts = p.hosts.filter((h) => h.vpnId === v.id);
+    const groups = p.groups.filter((g) => g.vpnId === v.id);
+    const uses: UseOf[] = [...hosts.map((h) => hostUse(h, p.onEditHost)), ...groups.map((g) => groupUse(g, p.hosts, p.onOpenGroup))];
+    return { text: usedByText([[hosts.length, "host"], [groups.length, "group"]], "No host yet"), uses };
   };
   const shown = q ? p.vpns.filter((v) => `${v.label} ${v.server}`.toLowerCase().includes(q)) : p.vpns;
   return (
@@ -1108,7 +1260,9 @@ export function VpnsPage(p: VpnsProps) {
                   subTone={v.problem ? "error" : undefined}
                 />
                 <Cell className="mono trunc">{v.server}</Cell>
-                <Cell className="trunc">{use(v)}</Cell>
+                <Cell className="trunc">
+                  <UsedBy of={v.label} plain={sel.on} {...use(v)} />
+                </Cell>
                 <Cell>{v.problem ? <Chip state="failed">Problem</Chip> : v.active ? <Chip state="connected">Up</Chip> : <Chip state="idle">Down</Chip>}</Cell>
               </TRow>
             ))}

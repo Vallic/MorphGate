@@ -158,7 +158,8 @@ type View =
   | { kind: "sync"; totp?: boolean }
   | { kind: "security" }
   | { kind: "about" }
-  | { kind: "teams" }
+  /** `org`, `vault`: back from an item opened from that vault's contents. */
+  | { kind: "teams"; org?: string; vault?: string }
   | { kind: "appearance" }
   | { kind: "vpn"; id?: string }
   /** Recorded sessions, of one host or all. */
@@ -810,6 +811,7 @@ function Workspace({ onLock, termSettings, onSettingsChanged: loadTermSettings, 
           onSaved={(h, connect) =>
             void refresh().then(() => (connect ? connectHost(h) : setView({ kind: "host", id: h.id })))
           }
+          onDuplicated={(copy) => void refresh().then(() => setView({ kind: "host", id: copy.id }))}
           onDeleted={() => (void refresh(), close())}
           onCancel={close}
           onNewKey={() => open({ kind: "key" })}
@@ -917,7 +919,14 @@ function Workspace({ onLock, termSettings, onSettingsChanged: loadTermSettings, 
           totpRequired={syncStatus?.totpRequired.map((o) => o.orgId) ?? []}
           onTotp={() => open({ kind: "sync", totp: true })}
           invite={linked?.invite}
-          openOrg={linked?.org}
+          openOrg={linked?.org ?? view.org}
+          openVault={view.vault}
+          contents={{ hosts: hostList, groups: groupList, keys: keyList, identities: identityList, hostCas: hostCaList, snippets: snippetList, forwards: forwardList, vpns: vpnList }}
+          onOpenItem={(item, back) => {
+            // Closing it comes back to the team, its vault open.
+            setTrail((t) => [...t, { kind: "teams" as const, ...back }].slice(-8));
+            setView(item.kind === "groupPage" ? { kind: "groupPage", id: item.id } : { kind: item.kind, id: item.id });
+          }}
         />
       )}
       {view.kind === "sync" && syncStatus && (
@@ -967,6 +976,7 @@ function Workspace({ onLock, termSettings, onSettingsChanged: loadTermSettings, 
           keys={keyList}
           vpns={vpnList}
           vaults={vaults}
+          orgs={orgList}
           live={live}
           onConnect={(h) => connectHost(h)}
           onShowSession={showSession}
@@ -1035,6 +1045,8 @@ function Workspace({ onLock, termSettings, onSettingsChanged: loadTermSettings, 
           onOpenKey={(id) => open({ kind: "key", id })}
           onEditIdentity={(id) => open({ kind: "identity", id })}
           onEditHostCa={(id) => open({ kind: "hostCa", id })}
+          onEditHost={(id) => open({ kind: "host", id })}
+          onOpenGroup={(id) => open({ kind: "groupPage", id })}
           tab={view.tab ?? "keys"}
           onTab={(tab) => setView({ kind: "keys", tab })}
           onClose={close}
@@ -1065,7 +1077,7 @@ function Workspace({ onLock, termSettings, onSettingsChanged: loadTermSettings, 
         />
       )}
       {view.kind === "vpns" && (
-        <VpnsPage onChanged={() => void refresh()} vpns={vpnList} hosts={hostList} groups={groupList} vaults={vaults} onOpen={(id) => open({ kind: "vpn", id })} onClose={close} />
+        <VpnsPage onChanged={() => void refresh()} vpns={vpnList} hosts={hostList} groups={groupList} vaults={vaults} onOpen={(id) => open({ kind: "vpn", id })} onEditHost={(id) => open({ kind: "host", id })} onOpenGroup={(id) => open({ kind: "groupPage", id })} onClose={close} />
       )}
     </>
   );
