@@ -18,7 +18,8 @@ export type IconName =
   | "snippet"
   | "tunnel"
   | "logs"
-  | "open";
+  | "open"
+  | "copy";
 
 const PATHS: Record<IconName, React.ReactNode> = {
   security: (
@@ -41,6 +42,12 @@ const PATHS: Record<IconName, React.ReactNode> = {
   ),
   files: <path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" strokeLinejoin="round" />,
   edit: <path d="M4 20h4L19 9l-4-4L4 16v4z" strokeLinejoin="round" />,
+  copy: (
+    <>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
   vpn: <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z" strokeLinejoin="round" />,
   update: <path d="M12 4v11M7 10l5 5 5-5M5 20h14" strokeLinecap="round" strokeLinejoin="round" />,
   teams: (

@@ -3774,10 +3774,24 @@ button.quiet:hover:not(:disabled) {
   gap: 4px;
 }
 
-/* Hosts by team, vault and source. */
+/* A toolbar with a second row (the Hosts page's team, vault and source, then Select). */
+.ltoolbars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Select stays at the row's end: the choices wrap among themselves first. */
+.ltoolbars > .ltoolbar + .ltoolbar {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
 .narrows {
   display: flex;
+  flex: 0 1 auto;
   flex-wrap: wrap;
+  min-width: 0;
   gap: 4px;
 }
 

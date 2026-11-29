@@ -33,6 +33,7 @@ import {
 import { Icon, type IconName } from "./Icon";
 import { AddFrom, Cell, Chip, Filters, IconAction, NameCell, StatusSq, Table, TextAction, Toolbar, TRow, UsedBy, type UseOf } from "./ListParts";
 import { MoveButton } from "./Move";
+import { isReadOnly } from "./VaultField";
 import { Page } from "./Page";
 import type { LiveState } from "./Sidebar";
 import { agentDescription } from "./AgentField";
@@ -178,7 +179,7 @@ const groupHow = (g: GroupView, t: Things) => {
   return parts.join(" · ");
 };
 
-const HOST_COLS = "minmax(170px, 1.6fr) minmax(110px, 1fr) minmax(110px, 1fr) minmax(60px, 0.6fr) 116px";
+const HOST_COLS = "minmax(170px, 1.6fr) minmax(110px, 1fr) minmax(110px, 1fr) minmax(60px, 0.6fr) 140px";
 const HOST_HEAD = ["Host", "Route", "Signs in with", "Tags"];
 
 interface HostRowsProps {
@@ -191,6 +192,8 @@ interface HostRowsProps {
   onShowSession?: (h: HostView) => void;
   onFiles: (h: HostView) => void;
   onEdit: (id?: string) => void;
+  /** A copy of the host (in a vault this device can write to). */
+  onDuplicate?: (h: HostView) => void;
   sel?: Selection;
 }
 
@@ -210,6 +213,7 @@ function HostRows({ list, things, ...p }: HostRowsProps) {
               <>
                 <TextAction onClick={() => p.onConnect(h)}>{state ? "New tab" : "Connect"}</TextAction>
                 {!h.source?.noSftp && <IconAction icon="files" label="Browse files (SFTP)" onClick={() => p.onFiles(h)} />}
+                {p.onDuplicate && !isReadOnly(p.vaults, h.vaultId) && <IconAction icon="copy" label={`Duplicate ${h.label}`} onClick={() => p.onDuplicate!(h)} />}
                 <IconAction icon="edit" label={`Edit ${h.label}`} onClick={() => p.onEdit(h.id)} />
               </>
             }
@@ -274,6 +278,8 @@ interface HostsProps {
   onShowSession: (h: HostView) => void;
   onFiles: (h: HostView) => void;
   onEdit: (id?: string) => void;
+  /** A copy was made (from a row): its editor. */
+  onDuplicated: (copy: HostView) => void;
   onEditGroup: (id?: string) => void;
   onOpenGroup: (id: string) => void;
   /** Hosts from OpenSSH's configuration (desktop). */
@@ -382,8 +388,10 @@ export function HostsPage(p: HostsProps) {
       options: counted(inVault, sourceOf, sourceName, ["none"]),
     },
   ];
-  // A choice shows where there's more than one thing to choose (or one is chosen).
-  const choices = narrows.filter((n) => n.value || n.options.length > 1);
+  // A choice shows where the hosts have more than one thing to choose from, whatever the others
+  // are set to, so choosing one doesn't make the others come and go.
+  const distinct = [new Set(p.hosts.map(teamOf)).size, new Set(p.hosts.map((h) => h.vaultId)).size, new Set(p.hosts.map(sourceOf)).size];
+  const choices = narrows.filter((_, i) => distinct[i] > 1);
   const connected = p.hosts.filter((h) => p.live.has(h.id)).length;
   // The tags most hosts carry, as filters.
   const tagCounts = new Map<string, number>();
@@ -394,7 +402,12 @@ export function HostsPage(p: HostsProps) {
   );
   const narrowed = !!q || filter !== "all" || !!team || !!vault || !!source;
   const ungrouped = shown.filter((h) => !h.groupId || !p.groups.some((g) => g.id === h.groupId));
-  const rows = { things: p, vaults: p.vaults, live: p.live, onConnect: p.onConnect, onShowSession: p.onShowSession, onFiles: p.onFiles, onEdit: p.onEdit, sel };
+  const [dupError, setDupError] = useState("");
+  const duplicate = (h: HostView) => {
+    setDupError("");
+    hostsApi.duplicate(h.id).then(p.onDuplicated, (e) => setDupError(`Couldn't duplicate ${h.label}: ${errorText(e)}`));
+  };
+  const rows = { things: p, vaults: p.vaults, live: p.live, onConnect: p.onConnect, onShowSession: p.onShowSession, onFiles: p.onFiles, onEdit: p.onEdit, onDuplicate: duplicate, sel };
   return (
     <Page
       title="Hosts"
@@ -441,25 +454,25 @@ export function HostsPage(p: HostsProps) {
             sel={sel}
             any={p.hosts.length > 0}
             filters={
-              <>
-                {(connected > 0 || tags.length > 0) && (
-                  <Filters
-                    value={filter}
-                    onChange={setFilter}
-                    options={[
-                      ...(connected > 0 ? [{ key: "connected", label: "Connected", count: connected }] : []),
-                      ...tags.map(([t, n]) => ({ key: `tag:${t}`, label: t, count: n })),
-                    ]}
-                  />
-                )}
-                {choices.length > 0 && (
-                  <div className="narrows" role="group" aria-label="Show hosts from">
-                    {choices.map((n) => (
-                      <NarrowSelect key={n.label} n={n} />
-                    ))}
-                  </div>
-                )}
-              </>
+              (connected > 0 || tags.length > 0) && (
+                <Filters
+                  value={filter}
+                  onChange={setFilter}
+                  options={[
+                    ...(connected > 0 ? [{ key: "connected", label: "Connected", count: connected }] : []),
+                    ...tags.map(([t, n]) => ({ key: `tag:${t}`, label: t, count: n })),
+                  ]}
+                />
+              )
+            }
+            below={
+              choices.length > 0 && (
+                <div className="narrows" role="group" aria-label="Show hosts from">
+                  {choices.map((n) => (
+                    <NarrowSelect key={n.label} n={n} />
+                  ))}
+                </div>
+              )
             }
           />
           <SelectBar
@@ -506,6 +519,7 @@ export function HostsPage(p: HostsProps) {
               </>
             )}
           />
+          {dupError && <p className="error page-pad">{dupError}</p>}
           {shown.length === 0 ? (
             <p className="hint page-pad">No hosts match{q ? ` “${query}”` : " this filter"}.</p>
           ) : (

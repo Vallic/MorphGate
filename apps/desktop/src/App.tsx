@@ -982,6 +982,7 @@ function Workspace({ onLock, termSettings, onSettingsChanged: loadTermSettings, 
           onShowSession={showSession}
           onFiles={(h) => connectHost(h, undefined, "sftp")}
           onEdit={(id) => open({ kind: "host", id })}
+          onDuplicated={(copy) => void refresh().then(() => open({ kind: "host", id: copy.id }))}
           onEditGroup={(id) => open({ kind: "group", id })}
           onOpenGroup={(id) => open({ kind: "groupPage", id })}
           onImport={() => open({ kind: "importHosts" })}
