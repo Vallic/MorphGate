@@ -2,7 +2,7 @@
   "identifier": "com.morphgate.app",
   "bundle": {
     "android": {
-      "versionCode": 20100
+      "versionCode": 20200
     }
   }
 }
