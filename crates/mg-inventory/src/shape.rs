@@ -119,6 +119,7 @@ pub fn hosts(provider: &str, machines: &[Machine], shape: &Shape) -> Shaped {
             via: through,
             host_keys: Vec::new(),
             tags: Vec::new(),
+            record_sessions: None,
         });
     }
     out

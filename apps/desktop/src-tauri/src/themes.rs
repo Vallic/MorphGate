@@ -226,8 +226,8 @@ fn iterm(text: &str) -> Result<TerminalTheme, String> {
     b.cursor_accent = get("Cursor Text Color")?;
     b.selection_background = get("Selection Color")?;
     b.selection_foreground = get("Selected Text Color")?;
-    for i in 0..16 {
-        b.ansi[i] = get(&format!("Ansi {i} Color"))?;
+    for (i, slot) in b.ansi.iter_mut().enumerate() {
+        *slot = get(&format!("Ansi {i} Color"))?;
     }
     b.build()
 }

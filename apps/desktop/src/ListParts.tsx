@@ -2,7 +2,7 @@
 // name first (its main action), the columns people scan, then the row's other actions, shown on
 // hover or keyboard focus; a toolbar with search, filters and Select; states as squares and chips.
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
 import { Icon, type IconName } from "./Icon";
 import type { pickOf, Selection } from "./Selection";
 import type { LiveState } from "./Sidebar";
@@ -145,6 +145,7 @@ export function Toolbar({
   placeholder,
   label,
   filters,
+  below,
   sel,
   any,
 }: {
@@ -153,9 +154,38 @@ export function Toolbar({
   placeholder: string;
   label: string;
   filters?: ReactNode;
+  /** A row of its own under the search and filters (the Hosts page's team, vault and source);
+   * Select goes at its end. */
+  below?: ReactNode;
   sel: Selection;
   any: boolean;
 }) {
+  const select = any && !sel.on && (
+    <button type="button" className="quiet small-button" onClick={sel.start}>
+      Select
+    </button>
+  );
+  if (below) {
+    return (
+      <div className="ltoolbars">
+        <div className="ltoolbar">
+          <label className="search page-search">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <circle cx="11" cy="11" r="6" />
+              <path d="M20 20l-4.5-4.5" />
+            </svg>
+            <input placeholder={placeholder} aria-label={label} value={query} onChange={(e) => setQuery(e.target.value)} spellCheck={false} />
+          </label>
+          {filters}
+        </div>
+        <div className="ltoolbar">
+          {below}
+          <span className="spacer" />
+          {select}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="ltoolbar">
       <label className="search page-search">
@@ -167,11 +197,7 @@ export function Toolbar({
       </label>
       {filters}
       <span className="spacer" />
-      {any && !sel.on && (
-        <button type="button" className="quiet small-button" onClick={sel.start}>
-          Select
-        </button>
-      )}
+      {select}
     </div>
   );
 }
@@ -190,20 +216,26 @@ export function Filters({ value, onChange, options }: { value: string; onChange:
   );
 }
 
+/** Closes a menu that's open when the pointer goes down outside `ref`, or on Escape. */
+function useDismiss(open: boolean, ref: RefObject<HTMLElement | null>, close: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) close();
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && close();
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => (document.removeEventListener("mousedown", away), document.removeEventListener("keydown", esc));
+  }, [open, ref, close]);
+}
+
 /** "Add from…": the other ways to add, in a menu. */
 export function AddFrom({ items }: { items: { label: string; sub: string; onClick: () => void }[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", esc);
-    return () => (document.removeEventListener("mousedown", away), document.removeEventListener("keydown", esc));
-  }, [open]);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, ref, close);
   return (
     <div className="add-from" ref={ref}>
       <button type="button" className="secondary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -224,3 +256,71 @@ export function AddFrom({ items }: { items: { label: string; sub: string; onClic
   );
 }
 
+
+/** One of what uses an item, in a "Used by" list: `kind` heads its part ("Hosts"). */
+export interface UseOf {
+  id: string;
+  kind: string;
+  label: string;
+  sub?: string;
+  icon: IconName;
+  onOpen: () => void;
+}
+
+const MENU_WIDTH = 300;
+const MENU_HEIGHT = 360;
+
+/** "3 hosts, 1 identity", a button that lists them in a menu by the cell; each opens. As plain
+ * text while the list is selecting (a click picks the row) or when nothing uses the item. */
+export function UsedBy({ text, of, uses, plain }: { text: string; of: string; uses: UseOf[]; plain?: boolean }) {
+  // Where the menu goes: fixed to the window, so the table's cells (which clip) don't cut it.
+  const [at, setAt] = useState<CSSProperties | null>(null);
+  const ref = useRef<HTMLSpanElement>(null);
+  const close = useCallback(() => setAt(null), []);
+  useDismiss(at !== null, ref, close);
+  useEffect(() => {
+    if (!at) return;
+    // It would stay where the button was.
+    window.addEventListener("resize", close);
+    document.addEventListener("scroll", close, true);
+    return () => (window.removeEventListener("resize", close), document.removeEventListener("scroll", close, true));
+  }, [at, close]);
+  if (plain || uses.length === 0) return <span className={uses.length ? "trunc" : "trunc muted"}>{text}</span>;
+  const toggle = (e: ReactMouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (at) return close();
+    const r = e.currentTarget.getBoundingClientRect();
+    const width = Math.min(MENU_WIDTH, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+    // Under the button, or above it where there's no room under.
+    const below = window.innerHeight - r.bottom - 8;
+    setAt(below >= Math.min(MENU_HEIGHT, 46 * uses.length + 40) || below >= r.top ? { left, top: r.bottom + 4, width } : { left, bottom: window.innerHeight - r.top + 4, width });
+  };
+  let kind = "";
+  return (
+    <span className="used-by" ref={ref}>
+      <button type="button" className="used-by-button" aria-haspopup="menu" aria-expanded={at !== null} onClick={toggle} title={`What uses ${of}`}>
+        {text}
+      </button>
+      {at && (
+        <div className="menu used-by-menu" role="menu" aria-label={`What uses ${of}`} style={at}>
+          {uses.map((u) => {
+            const head = u.kind !== kind ? ((kind = u.kind), <p className="used-by-head">{u.kind}</p>) : null;
+            return (
+              <div key={`${u.kind}:${u.id}`} className="used-by-part">
+                {head}
+                <button type="button" role="menuitem" className="menu-item used-by-item" onClick={() => (close(), u.onOpen())}>
+                  <Icon name={u.icon} size={14} />
+                  <span className="used-by-text">
+                    <span className="menu-title trunc">{u.label}</span>
+                    {u.sub && <span className="menu-sub">{u.sub}</span>}
+                  </span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </span>
+  );
+}

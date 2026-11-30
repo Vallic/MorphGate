@@ -3,6 +3,21 @@
 Each `## X.Y.Z` section becomes the notes of that release, on GitHub and in the app's update
 prompt. Write them for users.
 
+## 0.2.2
+
+- Keys and VPNs say how many hosts use each one: click the count to see which hosts and groups,
+  and open one from there.
+- Hosts can be narrowed to a team, a vault or a source, on a row of their own under the tags.
+- Duplicate a host from its editor, from its row in the list, or several at once from the
+  selection: the copy gets the same settings under a new name.
+- A team's Vaults tab lists what each vault holds: click its item count.
+- Feeds can decide whether sessions are recorded, for the whole feed or per host. MorphGate
+  follows it on every refresh, and the host's Record sessions box says the feed decides.
+- A vault saved by a newer MorphGate (after going back to an older version) no longer stops the app
+  from opening: its window says to install the latest version, and the vault is left as it is.
+- Dependency updates, among them dropping an old zip library with known security issues from the
+  updater.
+
 ## 0.2.1
 
 - The first screen offers New vault, New account and Sign in. New account creates your vault and

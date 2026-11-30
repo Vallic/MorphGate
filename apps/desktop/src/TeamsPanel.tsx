@@ -38,8 +38,15 @@ import {
   type SyncStatus,
   type VaultAccess,
   type VaultEntry,
+  type ForwardView,
+  type GroupView,
+  type HostCaView,
+  type HostView,
+  type IdentityView,
+  type SnippetView,
+  type VpnView,
 } from "./api";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { Cell, Chip, NameCell, Table, TextAction, TRow } from "./ListParts";
 import { Page } from "./Page";
 import { mobileOs } from "./mobile/useMobile";
@@ -64,12 +71,36 @@ interface Props {
   /** From a link: an invite to look up, or the team to open. */
   invite?: string;
   openOrg?: string;
+  /** Back from an item opened from a vault's contents: that vault, open. */
+  openVault?: string;
+  /** What the vaults hold, for each vault's contents. */
+  contents: VaultContents;
+  /** Opens an item from a vault's contents; closing it comes back to `back`. */
+  onOpenItem: (item: ItemRef, back: { org: string; vault: string }) => void;
+}
+
+/** The items a vault's contents list. */
+export interface VaultContents {
+  hosts: HostView[];
+  groups: GroupView[];
+  keys: KeyView[];
+  identities: IdentityView[];
+  hostCas: HostCaView[];
+  snippets: SnippetView[];
+  forwards: ForwardView[];
+  vpns: VpnView[];
+}
+
+/** An item to open: the editor (or a group's page) for it. */
+export interface ItemRef {
+  kind: "host" | "groupPage" | "key" | "identity" | "hostCa" | "snippet" | "forward" | "vpn";
+  id: string;
 }
 
 const ACCESS_LEVELS: Access[] = ["read", "write", "manage"];
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function TeamsPanel({ vaults, orgs, keys, syncStatus, onChanged, onClose, onSso, totpRequired, onTotp, invite, openOrg }: Props) {
+export function TeamsPanel({ vaults, orgs, keys, syncStatus, onChanged, onClose, onSso, totpRequired, onTotp, invite, openOrg, openVault, contents, onOpenItem }: Props) {
   const personal = vaults.find((v) => v.personal)?.id;
   const personalKeys = keys.filter((k) => k.vaultId === personal);
   const [status, setStatus] = useState<SharingStatus | null>(null);
@@ -98,6 +129,9 @@ export function TeamsPanel({ vaults, orgs, keys, syncStatus, onChanged, onClose,
         onSso={() => onSso(org.id, org.name)}
         totpRequired={totpRequired.includes(org.id)}
         onTotp={onTotp}
+        openVault={openVault}
+        contents={contents}
+        onOpenItem={(item, vault) => onOpenItem(item, { org: org.id, vault })}
       />
     );
   }
@@ -249,11 +283,14 @@ interface OrgProps {
   /** Its vaults wait until the account has two-step verification. */
   totpRequired: boolean;
   onTotp: () => void;
+  openVault?: string;
+  contents: VaultContents;
+  onOpenItem: (item: ItemRef, vault: string) => void;
 }
 
 type OrgTab = "members" | "vaults" | "keys" | "settings" | "activity";
 
-function OrgView({ org, vaults, personalKeys, fingerprint, me, onBack, onClose, onChanged, onGone, onSso, totpRequired, onTotp }: OrgProps) {
+function OrgView({ org, vaults, personalKeys, fingerprint, me, onBack, onClose, onChanged, onGone, onSso, totpRequired, onTotp, openVault, contents, onOpenItem }: OrgProps) {
   const [members, setMembers] = useState<MemberView[] | null>(null);
   const [memberKeys, setMemberKeys] = useState<MemberKeyView[]>([]);
   const shared = vaults.filter((v) => !v.directory);
@@ -281,7 +318,7 @@ function OrgView({ org, vaults, personalKeys, fingerprint, me, onBack, onClose, 
   const admin = confirmed && (org.role === "owner" || org.role === "admin");
   const owner = org.role === "owner";
   const canCreateVaults = admin || (confirmed && !!details?.policies.membersCanCreateVaults);
-  const [tab, setTab] = useState<OrgTab>(admin ? "members" : "vaults");
+  const [tab, setTab] = useState<OrgTab>(admin && !openVault ? "members" : "vaults");
 
   const loadRequests = useCallback(() => {
     if (confirmed) teams.deviceRequests(org.id).then(setRequests, () => {});
@@ -462,6 +499,9 @@ function OrgView({ org, vaults, personalKeys, fingerprint, me, onBack, onClose, 
           onCreating={setNewVault}
           locked={locked}
           onChanged={changed}
+          openVault={openVault}
+          contents={contents}
+          onOpenItem={onOpenItem}
         />
       )}
       {confirmed && tab === "keys" && (
@@ -660,6 +700,9 @@ function VaultsTab({
   onCreating,
   locked,
   onChanged,
+  openVault,
+  contents,
+  onOpenItem,
 }: {
   vaults: VaultEntry[];
   members: MemberView[];
@@ -670,8 +713,13 @@ function VaultsTab({
   onCreating: (on: boolean) => void;
   locked: boolean;
   onChanged: () => void;
+  openVault?: string;
+  contents: VaultContents;
+  onOpenItem: (item: ItemRef, vault: string) => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
+  // The vault whose contents show.
+  const [showing, setShowing] = useState<string | null>(openVault ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const shared = vaults.filter((v) => !v.directory);
@@ -717,7 +765,21 @@ function VaultsTab({
                     name={v.name ?? "Shared vault"}
                     sub={v.directory ? "Members' SSH public keys" : undefined}
                   />
-                  <Cell className="num">{v.items}</Cell>
+                  <Cell className="num">
+                    {v.directory || v.items === 0 ? (
+                      v.items
+                    ) : (
+                      <button
+                        type="button"
+                        className="used-by-button"
+                        aria-expanded={showing === v.id}
+                        title={showing === v.id ? "Hide what's in it" : "What's in it"}
+                        onClick={() => setShowing(showing === v.id ? null : v.id)}
+                      >
+                        {v.items}
+                      </button>
+                    )}
+                  </Cell>
                   <Cell>{v.directory ? <span className="muted">Every member</span> : ACCESS_NAMES[v.access]}</Cell>
                   <Cell>
                     {v.rotationDue ? (
@@ -727,6 +789,11 @@ function VaultsTab({
                     )}
                   </Cell>
                 </TRow>
+                {showing === v.id && (
+                  <div className="lexpand">
+                    <VaultContentsList vault={v} contents={contents} onOpen={(item) => onOpenItem(item, v.id)} />
+                  </div>
+                )}
                 {editing === v.id && (
                   <div className="lexpand">
                     <AccessEditor vault={v} members={members} locked={locked} onChanged={onChanged} />
@@ -739,6 +806,59 @@ function VaultsTab({
       )}
       {error && <p className="error">{error}</p>}
     </>
+  );
+}
+
+/** How many of a vault's items show before "Show all". */
+const CONTENTS_SHOWN = 12;
+
+/** What a vault holds, by kind: each item opens (its editor, or a group's page). */
+function VaultContentsList({ vault, contents: c, onOpen }: { vault: VaultEntry; contents: VaultContents; onOpen: (item: ItemRef) => void }) {
+  const [all, setAll] = useState<Set<string>>(new Set());
+  const ofVault = <T extends { vaultId?: string }>(xs: T[]) => xs.filter((x) => x.vaultId === vault.id);
+  type Part = { title: string; kind: ItemRef["kind"]; icon: IconName; items: { id: string; label: string }[] };
+  const every: Part[] = [
+    { title: "Hosts", kind: "host", icon: "host", items: ofVault(c.hosts).map((h) => ({ id: h.id, label: h.label })) },
+    { title: "Groups", kind: "groupPage", icon: "group", items: ofVault(c.groups).map((g) => ({ id: g.id!, label: g.name })) },
+    { title: "Keys", kind: "key", icon: "key", items: ofVault(c.keys).map((k) => ({ id: k.id, label: k.label })) },
+    { title: "Identities", kind: "identity", icon: "identity", items: ofVault(c.identities).map((i) => ({ id: i.id, label: i.label })) },
+    { title: "Host CAs", kind: "hostCa", icon: "key", items: ofVault(c.hostCas).map((x) => ({ id: x.id, label: x.label })) },
+    { title: "Snippets", kind: "snippet", icon: "snippet", items: ofVault(c.snippets).map((x) => ({ id: x.id, label: x.name })) },
+    { title: "Tunnels", kind: "forward", icon: "tunnel", items: ofVault(c.forwards).map((x) => ({ id: x.id, label: x.label })) },
+    { title: "VPNs", kind: "vpn", icon: "vpn", items: ofVault(c.vpns).map((x) => ({ id: x.id, label: x.label })) },
+  ];
+  const parts = every.filter((part) => part.items.length > 0);
+  if (parts.length === 0) {
+    return <p className="hint">Nothing here to list: what it holds is settings, themes, recordings or attachments.</p>;
+  }
+  return (
+    <div className="vault-contents" aria-label={`What ${vault.name ?? "the vault"} holds`}>
+      {parts.map((part) => {
+        const sorted = [...part.items].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
+        const whole = all.has(part.kind) || sorted.length <= CONTENTS_SHOWN + 2;
+        const shown = whole ? sorted : sorted.slice(0, CONTENTS_SHOWN);
+        return (
+          <div key={part.kind} className="vault-part">
+            <p className="used-by-head">
+              {part.title} <b>{part.items.length}</b>
+            </p>
+            <div className="vault-items">
+              {shown.map((it) => (
+                <button key={it.id} type="button" className="vault-item" title={`Open ${it.label}`} onClick={() => onOpen({ kind: part.kind, id: it.id })}>
+                  <Icon name={part.icon} size={13} />
+                  <span className="trunc">{it.label || "Untitled"}</span>
+                </button>
+              ))}
+              {!whole && (
+                <button type="button" className="quiet small-button" onClick={() => setAll(new Set(all).add(part.kind))}>
+                  Show all {sorted.length}
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

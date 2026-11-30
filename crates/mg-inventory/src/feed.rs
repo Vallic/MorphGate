@@ -179,6 +179,8 @@ struct RawHost {
     host_keys: Vec<String>,
     #[serde(default)]
     state: Option<String>,
+    #[serde(default)]
+    record_sessions: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -263,7 +265,11 @@ fn host_key(line: &str) -> std::result::Result<String, String> {
     }
 }
 
-fn host(raw: RawHost) -> std::result::Result<(String, InventoryHost), String> {
+/// `record_sessions`: the feed's, for hosts that don't say.
+fn host(
+    raw: RawHost,
+    record_sessions: Option<bool>,
+) -> std::result::Result<(String, InventoryHost), String> {
     let hostname = word(raw.hostname.trim(), "host name")?;
     let user = word(raw.user.trim(), "user")?;
     let port = match raw.port {
@@ -316,6 +322,7 @@ fn host(raw: RawHost) -> std::result::Result<(String, InventoryHost), String> {
             via: None,
             host_keys,
             tags: tags(&raw.tags),
+            record_sessions: raw.record_sessions.or(record_sessions),
         },
     ))
 }
@@ -381,6 +388,12 @@ pub fn parse(name: &str, bytes: &[u8]) -> Result<Feed> {
         Some(_) => Err(unreadable(format!("\"{key}\" isn't a list"))),
     };
     let (raw_hosts, raw_snippets) = (list("hosts")?, list("snippets")?);
+    // Whether the feed's hosts are recorded, for each that doesn't say.
+    let record_sessions = match obj.get("record_sessions") {
+        None | Some(Value::Null) => None,
+        Some(Value::Bool(b)) => Some(*b),
+        Some(_) => return Err(unreadable("\"record_sessions\" isn't true or false".into())),
+    };
     if raw_hosts.len() > MAX_HOSTS {
         return Err(Error::Api(format!(
             "{name} lists {} hosts: a feed holds at most 5,000",
@@ -417,7 +430,7 @@ pub fn parse(name: &str, bytes: &[u8]) -> Result<Feed> {
                     return Err("another host has this id".into());
                 }
                 let id = raw.id.clone();
-                host(raw).map(|(jump, h)| (id, jump, h))
+                host(raw, record_sessions).map(|(jump, h)| (id, jump, h))
             });
         match parsed {
             Ok(h) => hosts.push(h),
@@ -579,6 +592,32 @@ mod tests {
         assert_eq!(h.state.as_deref(), Some("stopped"));
         assert!(h.host_keys.is_empty() && h.key_name.is_none());
         assert!(feed.name.is_none() && feed.snippets.is_empty());
+    }
+
+    #[test]
+    fn recording_is_the_feeds_or_each_hosts() {
+        let feed = parsed(json!({
+            "version": 1,
+            "record_sessions": true,
+            "hosts": [
+                { "id": "a", "hostname": "a.example", "user": "ops" },
+                { "id": "b", "hostname": "b.example", "user": "ops", "record_sessions": false },
+                { "id": "c", "hostname": "c.example", "user": "ops", "record_sessions": null },
+                { "id": "d", "hostname": "d.example", "user": "ops", "record_sessions": "yes" }
+            ]
+        }));
+        let rec: Vec<_> = feed.hosts.iter().map(|h| h.record_sessions).collect();
+        assert_eq!(rec, [Some(true), Some(false), Some(true)]);
+        assert_eq!(feed.skipped.len(), 1, "{:?}", feed.skipped);
+        assert!(feed.skipped[0].starts_with("d: "), "{:?}", feed.skipped);
+        // Not said anywhere: the person decides.
+        let feed =
+            parsed(json!({ "version": 1, "hosts": [{ "id": "a", "hostname": "a", "user": "u" }] }));
+        assert_eq!(feed.hosts[0].record_sessions, None);
+        // The feed's own must be true or false.
+        let bad = json!({ "version": 1, "record_sessions": 1, "hosts": [] }).to_string();
+        let err = parse("Ops", bad.as_bytes()).unwrap_err().to_string();
+        assert!(err.contains("record_sessions"), "{err}");
     }
 
     #[test]
