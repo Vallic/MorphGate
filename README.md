@@ -89,7 +89,7 @@ Nothing from the vault is logged. The e2e runs pass it through to the apps they 
 
 ## Supporting MorphGate
 
-If you want to support this project, take a hosted sync plan on [morphgate.com](https://morphgate.com/pricing), or
+If you want to support this project, put your team on a hosted plan on [morphgate.com](https://morphgate.com/pricing), or
 host your apps on [Vallic Cloud](https://vallic.com/cloud). Either way keeps MorphGate running and funded.
 
 ## License

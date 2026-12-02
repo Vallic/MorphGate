@@ -935,9 +935,9 @@ dependencies = [
 
 [[package]]
 name = "cookie"
-version = "0.18.2"
+version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a373e3602691c3cdea496d2f0ee5935151e6168fe87739483c463db1b2f2f87"
+checksum = "d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a"
 dependencies = [
  "time",
  "version_check",
@@ -1122,7 +1122,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 3.0.9",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -3316,7 +3316,7 @@ dependencies = [
 
 [[package]]
 name = "mg-inventory"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "reqwest",
  "serde",
@@ -3329,7 +3329,7 @@ dependencies = [
 
 [[package]]
 name = "mg-presence"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "block2",
  "objc2",
@@ -3345,7 +3345,7 @@ dependencies = [
 
 [[package]]
 name = "mg-ssh"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "getrandom 0.4.3",
  "russh",
@@ -3360,7 +3360,7 @@ dependencies = [
 
 [[package]]
 name = "mg-store"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "mg-sync",
  "mg-vault",
@@ -3377,7 +3377,7 @@ dependencies = [
 
 [[package]]
 name = "mg-sync"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "base64 0.23.1",
  "reqwest",
@@ -3390,7 +3390,7 @@ dependencies = [
 
 [[package]]
 name = "mg-vault"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "argon2",
  "chacha20poly1305 0.11.0",
@@ -3405,7 +3405,7 @@ dependencies = [
 
 [[package]]
 name = "mg-vpn"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "aes",
  "aws-lc-rs",
@@ -3514,7 +3514,7 @@ dependencies = [
 
 [[package]]
 name = "morphgate-desktop"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "apple-native-keyring-store",
  "base64 0.23.1",
@@ -6956,7 +6956,7 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "vault-conform"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "axum",
  "hmac 0.13.0",
@@ -6976,7 +6976,7 @@ dependencies = [
 
 [[package]]
 name = "vault-sync-server"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "argon2",
  "aws-lc-rs",

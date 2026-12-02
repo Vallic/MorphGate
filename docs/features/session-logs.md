@@ -4,12 +4,12 @@ A saved host with **Record sessions into the vault** on has what each terminal s
 
 ## Turning it on
 
-`record_sessions` is a field of the host item, set by the checkbox **Record sessions into the vault** in the host editor (not inherited from groups), unless a feed decides it: a feed's `record_sessions` (for the whole feed, or per host) sets it on every refresh, the checkbox is locked and the editor says "{feed} decides this: its sessions are recorded" ([Cloud sources](cloud-sources.md#the-format-version-1)). With it ticked the editor says: "What each session prints is saved, encrypted with the vault's key, and synced with it. In a team's vault, everyone who can open the vault can play it back; hosted MorphGate keeps team recordings on the Business plan." For a host in a team's vault it asks the server (`org_details`) and warns:
+`record_sessions` is a field of the host item, set by the checkbox **Record sessions into the vault** in the host editor (not inherited from groups), unless a feed decides it: a feed's `record_sessions` (for the whole feed, or per host) sets it on every refresh, the checkbox is locked and the editor says "{feed} decides this: its sessions are recorded" ([Cloud sources](cloud-sources.md#the-format-version-1)). With it ticked the editor says: "What each session prints is saved, encrypted with the vault's key, and synced with it. In a team's vault, everyone who can open the vault can play it back; hosted MorphGate keeps team recordings on the Enterprise plan." For a host in a team's vault it asks the server (`org_details`) and warns:
 
 | Server says | Warning |
 | --- | --- |
 | No `blobs` feature in discovery | "This sync server doesn't store session logs: recordings stay on this device." |
-| The plan's features lack `session_logs` | "The team's plan doesn't include session logs: recordings stay on this device until it is on the Business plan, then upload." |
+| The plan's features lack `session_logs` | "The team's plan doesn't include session logs: recordings stay on this device until it is on the Enterprise plan, then upload." |
 
 ## What is recorded
 
@@ -61,7 +61,8 @@ Each sync round, for every vault this device can write to, pending blobs go up b
 | Upload answer | Result |
 | --- | --- |
 | `201`, or `200` for bytes already stored | `uploaded` |
-| `402 upgrade_required` | `failed`: "this needs the {Plan} plan" (from `plan`), with the `billing_url` for the **Upgrade** button |
+| `402 upgrade_required` | `failed`: "this needs the {Plan} plan" (from `plan`), with the `billing_url` for the **Upgrade** button (desktop) |
+| `402 upgrade_required`, `feature: blobs` | `failed`: "attachments and session logs don't sync on Personal; they stay on this device", no **Upgrade** (a personal vault on a server that limits it, [Sync](sync.md#personal-limits-plans-and-payment-errors)) |
 | Other `402` | `failed`, with the app's wording of the refusal ("the trial has ended…", "the plan has lapsed…") and no **Upgrade** |
 | `400`, `403`, `413` (`too_large`, `quota_exceeded`) | `failed`, with the server's message |
 | `404`, `405` (a server without blobs) | `failed`: "the sync server doesn't store session logs" |

@@ -429,7 +429,7 @@ async fn get_account(State(s): State<AppState>, c: Caller) -> R<Account> {
         wrapped_private_keys_rk: Some(B64(wrapped_rk)),
         totp_enabled: false,
         email_verified: None,
-        entitlement: None,
+        limits: None,
         terms: None,
     }))
 }

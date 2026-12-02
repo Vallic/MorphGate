@@ -133,7 +133,7 @@ Beside the Sync panel while signed in (`sync_account`: `GET /v1/account` plus di
 **Delete account…** in the Account section:
 
 - If the account owns a team (from the Teams list), the panel says "You own {teams}. Transfer it to an admin or delete it in Teams first: an account that owns a team can't be deleted." with **Cancel** and **Open Teams**.
-- Otherwise: "Deletes {email} from the sync server with everything it keeps for it: the synced copy of your vault, your devices, your team memberships and any subscription. This can't be undone.", then "This device keeps its vault, with sync off; items from team vaults leave it. Your other devices stop syncing and keep what they have. A team you own has to be transferred or deleted first.", **Master password** and **Delete account** ("Deleting…").
+- Otherwise: "Deletes {email} from the sync server with everything it keeps for it: the synced copy of your vault, your devices and team memberships. This can't be undone.", then "This device keeps its vault, with sync off; items from team vaults leave it. Your other devices stop syncing and keep what they have. A team you own has to be transferred or deleted first.", **Master password** and **Delete account** ("Deleting…").
 
 `sync_delete_account` checks the password locally (Argon2id) and sends `DELETE /v1/account {auth_key}`.
 

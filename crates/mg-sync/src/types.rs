@@ -321,14 +321,29 @@ pub struct Account {
     /// Whether the address was proven with a mailed code; absent on servers that don't check.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email_verified: Option<bool>,
-    /// Hosted only: the plan this account is on.
+    /// Hosted only, while the Personal limits apply (no seat in a team with a plan lifts them):
+    /// how much of the account's personal vaults syncs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub entitlement: Option<Entitlement>,
+    pub limits: Option<AccountLimits>,
     /// The terms this account accepted, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub terms: Option<AcceptedTerms>,
 }
 
+/// `Account.limits`: what Personal syncs of the account's personal vaults.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccountLimits {
+    /// Live items the personal vaults may hold on the server (new ones past it are rejected
+    /// with `quota_exceeded`; edits and deletions always go through).
+    pub max_items: u32,
+    /// Live items they hold now.
+    pub items: u32,
+    /// Whether attachments and session logs sync (`false`: they stay on the device).
+    #[serde(default)]
+    pub blobs: bool,
+}
+
+/// An organization's plan.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entitlement {
     pub plan: String,
@@ -342,12 +357,9 @@ pub struct Entitlement {
     pub grace_ends_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seats: Option<u32>,
-    /// `mor`, `stripe`, `apple`, `google`, `manual`, or `team_seat`: a personal plan in grace
-    /// because the team seat that covered it ended (then `team` names the team).
+    /// Where it comes from (`stripe`, `manual`, …); informational.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub team: Option<String>,
     /// An organization's plan features (`sso`, `scim`, `session_logs`, `audit_stream`,
     /// `device_approval`): what apps offer.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -923,13 +935,17 @@ mod tests {
             "kdf": { "alg": "argon2id", "m_kib": 65536, "t": 2, "p": 1, "salt": "AQ" },
             "keys": { "enc_public_key": "AQ", "sign_public_key": "Ag", "wrapped_private_keys": "Aw" },
             "email_verified": true,
-            "entitlement": { "plan": "personal", "status": "trialing", "expires_at": "2026-10-30T12:00:00Z" }
+            "limits": { "max_items": 100, "items": 42, "blobs": false }
         }))
         .unwrap();
         assert_eq!(account.email_verified, Some(true));
         assert_eq!(
-            account.entitlement.unwrap().status.as_deref(),
-            Some("trialing")
+            account.limits,
+            Some(AccountLimits {
+                max_items: 100,
+                items: 42,
+                blobs: false
+            })
         );
 
         // A request without a code doesn't send the field at all.
@@ -938,20 +954,6 @@ mod tests {
         })
         .unwrap();
         assert_eq!(start, serde_json::json!({ "email": "a@example.com" }));
-    }
-
-    #[test]
-    fn a_seat_that_ended_reads_as_personal_grace() {
-        let e: Entitlement = serde_json::from_value(serde_json::json!({
-            "plan": "personal", "status": "grace", "expires_at": "2026-10-20T08:00:00Z",
-            "grace_ends_at": "2026-11-03T08:00:00Z", "source": "team_seat", "team": "Acme"
-        }))
-        .unwrap();
-        assert_eq!(e.grace_ends_at.as_deref(), Some("2026-11-03T08:00:00Z"));
-        assert_eq!(
-            (e.source.as_deref(), e.team.as_deref()),
-            (Some("team_seat"), Some("Acme"))
-        );
     }
 
     #[test]

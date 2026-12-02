@@ -157,7 +157,10 @@ export function TeamsPanel({ vaults, orgs, keys, syncStatus, onChanged, onClose,
       lead="Share hosts, keys, tunnels and VPNs through a team's vaults. They stay end-to-end encrypted: the sync server can't read them either."
       onClose={onClose}
       actions={
-        status?.available && (
+        // Phones and iPads join teams; teams are made in the desktop app (a new team's trial ends
+        // in a plan, which store builds don't lead to).
+        status?.available &&
+        !mobileOs && (
           <button type="button" className="primary" onClick={() => setCreating(true)} disabled={creating}>
             New team
           </button>
@@ -169,7 +172,14 @@ export function TeamsPanel({ vaults, orgs, keys, syncStatus, onChanged, onClose,
       {status && !status.available && <p className="warn">{status.reason}</p>}
       {creating && <CreateOrg onCreated={opened} onCancel={() => setCreating(false)} />}
       {orgs.length === 0
-        ? status?.available && !creating && <p className="hint">No teams yet. Make one, or join with an invite someone sent you.</p>
+        ? status?.available &&
+          !creating && (
+            <p className="hint">
+              {mobileOs
+                ? "No teams yet. Join one with an invite someone sent you; teams are created in the MorphGate desktop app."
+                : "No teams yet. Make one, or join with an invite someone sent you."}
+            </p>
+          )
         : (
             <Table cols="minmax(160px, 1.3fr) 80px minmax(120px, 1fr) minmax(160px, 1.5fr) 56px" label="Your teams" head={["Team", "You are", "Vaults you open", "Needs you"]}>
               {orgs.map((o, i) => {
@@ -394,9 +404,10 @@ function OrgView({ org, vaults, personalKeys, fingerprint, me, onBack, onClose, 
       title={org.name}
       badge={<span className="kind-badge">{ROLE_NAMES[org.role]}</span>}
       lead={
-        (details?.plansOffered || (confirmed && details?.ssoOffered)) && (
+        // Phones and iPads show no plan: store builds say nothing about plans.
+        ((details?.plansOffered && !mobileOs) || (confirmed && details?.ssoOffered)) && (
           <>
-            {details?.plansOffered && (
+            {details?.plansOffered && !mobileOs && (
               <PlanLine
                 plan={details.plan}
                 enforced={details.plansEnforced}
@@ -439,9 +450,10 @@ function OrgView({ org, vaults, personalKeys, fingerprint, me, onBack, onClose, 
       {error && <p className="error">{error}</p>}
       {locked && (
         <p className="notice-box warn team-locked">
-          {org.name} is locked until it has a plan: no new vaults, edits, invites, policies or published keys.
-          {mobileOs ? "" : owner ? " Choose a plan above." : " Its owner can choose one."} Removing people, taking access away, rotating keys and
-          leaving still work.
+          {mobileOs
+            ? `${org.name} is locked: no new vaults, edits, invites, policies or published keys.`
+            : `${org.name} is locked until it has a plan: no new vaults, edits, invites, policies or published keys.${owner ? " Choose a plan above." : " Its owner can choose one."}`}{" "}
+          Removing people, taking access away, rotating keys and leaving still work.
         </p>
       )}
       {confirmed && (
@@ -1341,7 +1353,7 @@ function Settings({ org, details, onChanged }: { org: OrgInfo; details: OrgDetai
           name={
             <>
               Approve new devices
-              {!approvalOffered && <span className="kind-badge">Business plan</span>}
+              {!approvalOffered && <span className="kind-badge">Enterprise plan</span>}
             </>
           }
           desc="An owner or admin, or the member from a device already approved, approves each new device before it opens the team's vaults. Devices in use now stay approved."

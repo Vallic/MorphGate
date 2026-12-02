@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import type { VaultEntry } from "./api";
 import { MoveButton, MoveContext, moveTargets } from "./Move";
+import { mobileOs } from "./mobile/useMobile";
 
 export const personalVault = (vaults: VaultEntry[]) => vaults.find((v) => v.personal)?.id ?? "";
 
@@ -34,7 +35,9 @@ export function VaultField({ vaults, itemVault, item, value, onChange }: Props) 
             <>
               In the shared vault <strong>{v.label}</strong>.
               {v.locked
-                ? " Its team has no plan: it can be read, not changed, until it has one."
+                ? mobileOs
+                  ? " Its team is locked: it can be read, not changed, for now."
+                  : " Its team has no plan: it can be read, not changed, until it has one."
                 : v.access === "read" && " You can use it but not change it."}
             </>
           )}
