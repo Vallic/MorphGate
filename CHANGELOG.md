@@ -3,6 +3,11 @@
 Each `## X.Y.Z` section becomes the notes of that release, on GitHub and in the app's update
 prompt. Write them for users.
 
+## 0.2.4
+
+- A team's page names its plan correctly: Business and Enterprise, where it still said Team and
+  Business.
+
 ## 0.2.3
 
 - Syncing your own vault through morphgate.com is free, with no trial to run out: up to 100 items,
