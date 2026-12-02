@@ -285,6 +285,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # Maven Central limits how much a runner may fetch (429); a kept ~/.gradle asks for less.
+          cache: gradle
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -330,6 +332,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # Maven Central limits how much a runner may fetch (429); a kept ~/.gradle asks for less.
+          cache: gradle
 
       - uses: dtolnay/rust-toolchain@stable
         with:
