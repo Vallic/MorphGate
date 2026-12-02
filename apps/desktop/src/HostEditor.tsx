@@ -82,7 +82,7 @@ export function HostEditor({
           problem: !d.sessionLogsOffered
             ? "This sync server doesn't store session logs: recordings stay on this device."
             : d.features && !d.features.includes("session_logs")
-              ? "The team's plan doesn't include session logs: recordings stay on this device until it is on the Business plan, then upload."
+              ? "The team's plan doesn't include session logs: recordings stay on this device until it is on the Enterprise plan, then upload."
               : null,
         }),
       () => {},
@@ -497,7 +497,7 @@ export function HostEditor({
         {record && (
           <p className="hint">
             What each session prints is saved, encrypted with the vault's key, and synced with it. In a team's vault, everyone who can open
-            the vault can play it back; hosted MorphGate keeps team recordings on the Business plan.
+            the vault can play it back; hosted MorphGate keeps team recordings on the Enterprise plan.
           </p>
         )}
         {recordProblem && <p className="warn">{recordProblem}</p>}

@@ -1353,7 +1353,7 @@ function Settings({ org, details, onChanged }: { org: OrgInfo; details: OrgDetai
           name={
             <>
               Approve new devices
-              {!approvalOffered && <span className="kind-badge">Business plan</span>}
+              {!approvalOffered && <span className="kind-badge">Enterprise plan</span>}
             </>
           }
           desc="An owner or admin, or the member from a device already approved, approves each new device before it opens the team's vaults. Devices in use now stay approved."

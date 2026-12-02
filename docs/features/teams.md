@@ -168,7 +168,7 @@ Owners and admins change them on **Settings**, grouped (Security, Members, Sessi
 | `require_totp` | **Require two-step verification** | Disabled without `features.totp` unless on ("This server doesn't offer two-step verification."). Members without it are told where they look for the vaults ([Two-step verification required](account-and-devices.md#two-step-verification-required)) |
 | `members_can_create_vaults` | **Members can create vaults** | |
 | `allowed_email_domains` | **Invite only these domains** (empty: any) | Split on commas and spaces, leading `@` dropped, lowercased; the invite form checks it too |
-| `require_device_approval` | **Approve new devices** | Disabled unless the plan lists `device_approval` (or the server has no plans) or it is on, marked **Business plan** |
+| `require_device_approval` | **Approve new devices** | Disabled unless the plan lists `device_approval` (or the server has no plans) or it is on, marked **Enterprise plan** |
 | `require_member_keys` | **Ask members to publish their SSH keys** (the app reminds those who haven't) | `Option<bool>`, sent only once set, since a server may refuse a policy it doesn't know. Only the apps act on it |
 | `session_log_retention_days` | **Delete session logs after** {n} days (0 keeps them) | Only with `features.blobs`; 0 to 3650 (`min(3650)`) |
 | `require_sso` | None; a **Single sign-on** row saying "Required" when on | Set on the server along with the identity provider (on the reference server, `vault-sync-server sso --require`); sent back unchanged |

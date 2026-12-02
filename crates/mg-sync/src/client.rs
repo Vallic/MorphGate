@@ -883,7 +883,7 @@ fn payment_message(p: &Payment) -> String {
     }
     if code == "upgrade_required" {
         return match plan {
-            Some(p) => format!("this needs the {} plan", capitalize(p)),
+            Some(p) => format!("this needs the {} plan", plan_name(p)),
             None => "this needs a higher plan".into(),
         };
     }
@@ -914,6 +914,16 @@ fn payment_message(p: &Payment) -> String {
         _ => "subscription inactive",
     }
     .into()
+}
+
+/// What people call a plan id. The ids stayed when the plans were renamed: `team` is
+/// Business and `business` is Enterprise.
+fn plan_name(id: &str) -> String {
+    match id {
+        "team" => "Business".into(),
+        "business" => "Enterprise".into(),
+        other => capitalize(other),
+    }
 }
 
 fn capitalize(s: &str) -> String {
@@ -1013,6 +1023,10 @@ mod tests {
         );
         assert_eq!(
             e("upgrade_required", None, Some("business")),
+            "this needs the Enterprise plan"
+        );
+        assert_eq!(
+            e("upgrade_required", None, Some("team")),
             "this needs the Business plan"
         );
         let blobs = Error::PaymentRequired(Box::new(Payment {

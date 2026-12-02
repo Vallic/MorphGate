@@ -1801,7 +1801,7 @@ mod tests {
         let (a, _) = two_devices();
         let server = Fake::default();
         let refusal = crate::Refusal {
-            reason: "this needs the Business plan".into(),
+            reason: "this needs the Enterprise plan".into(),
             upgrade_url: Some("https://morphgate.example/team/1".into()),
         };
         *server.refuse_blobs.lock().unwrap() = Some(refusal.clone());
@@ -1829,7 +1829,10 @@ mod tests {
         assert_eq!(r.pushed, 1);
         assert_eq!(
             r.blob_errors,
-            [(personal.clone(), "this needs the Business plan".to_string())]
+            [(
+                personal.clone(),
+                "this needs the Enterprise plan".to_string()
+            )]
         );
         assert_eq!(
             a.lock()

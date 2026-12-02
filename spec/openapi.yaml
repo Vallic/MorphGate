@@ -1434,7 +1434,7 @@ components:
             `denied`. Checked after totp_setup_required and sso_required.
         plan:
           type: string
-          description: With 402 upgrade_required, the plan that has the feature (e.g. `business`).
+          description: With 402 upgrade_required, the plan that has the feature (e.g. `business`). Plan ids are not names: hosted MorphGate calls `team` Business and `business` Enterprise.
         feature:
           type: string
           description: >-
@@ -1531,7 +1531,7 @@ components:
               type: object
               description: >-
                 Organizations can put their vaults behind their identity provider (configured on
-                the server's website; hosted: the Business plan). Vaults then answer 403
+                the server's website; hosted: the Enterprise plan). Vaults then answer 403
                 sso_required until the device signs in (POST /orgs/{org_id}/sso/start).
               properties:
                 protocols:
