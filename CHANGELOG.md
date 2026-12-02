@@ -3,6 +3,16 @@
 Each `## X.Y.Z` section becomes the notes of that release, on GitHub and in the app's update
 prompt. Write them for users.
 
+## 0.2.3
+
+- Syncing your own vault through morphgate.com is free, with no trial to run out: up to 100 items,
+  with attachments and session logs kept on the device that made them. A seat in a team with a
+  plan or trial lifts both limits. Sync → Account says how many items are synced.
+- When there's no room for new items, they stay on this device and MorphGate says how many and
+  why. They sync once there is room; changes to items already synced, and deletions, always do.
+- On phones and tablets you join teams with an invite. New teams are made in the desktop app.
+- morphgate.com's team plans have new names: Team is now Business, and Business is now Enterprise.
+
 ## 0.2.2
 
 - Keys and VPNs say how many hosts use each one: click the count to see which hosts and groups,
