@@ -810,7 +810,8 @@ export interface Policies {
 }
 
 export interface OrgPlan {
-  plan: string;
+  /** What people call it: Business, Enterprise. */
+  name: string;
   status: "trialing" | "active" | "grace" | "lapsed" | "canceled" | null;
   expiresAt: string | null;
   /** While grace: until when shared vaults keep syncing. */

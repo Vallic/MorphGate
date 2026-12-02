@@ -536,7 +536,8 @@ pub struct PoliciesView {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlanView {
-    plan: String,
+    /// Its name, as people know it (`mg_sync::plan_name`), not the server's id.
+    name: String,
     /// `trialing`, `active`, `grace`, `lapsed` or `canceled`.
     status: Option<String>,
     expires_at: Option<String>,
@@ -591,7 +592,7 @@ pub async fn org_details(
         // No entitlement: the server has no plans, so nothing is held back.
         features: org.entitlement.as_ref().map(|e| e.features.clone()),
         plan: org.entitlement.map(|e| PlanView {
-            plan: e.plan,
+            name: mg_sync::plan_name(&e.plan),
             status: e.status,
             expires_at: e.expires_at,
             grace_ends_at: e.grace_ends_at,

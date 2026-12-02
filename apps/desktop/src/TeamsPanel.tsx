@@ -1803,7 +1803,7 @@ function PlanLine({ plan, enforced, seatsUsed }: { plan: OrgPlan | null; enforce
   if (!plan) {
     return <p className={`plan-line ${enforced ? "warn" : "hint"}`}>{enforced ? "No plan: shared vaults can be read but not changed until the team has a plan." : "No plan"}</p>;
   }
-  const name = plan.plan.charAt(0).toUpperCase() + plan.plan.slice(1);
+  const { name } = plan;
   const seats = plan.seats != null ? ` · ${seatsUsed ?? "?"} of ${plan.seats} seats used` : "";
   const [text, tone] = (() => {
     switch (plan.status) {

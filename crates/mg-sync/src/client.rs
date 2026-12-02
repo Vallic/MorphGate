@@ -918,7 +918,7 @@ fn payment_message(p: &Payment) -> String {
 
 /// What people call a plan id. The ids stayed when the plans were renamed: `team` is
 /// Business and `business` is Enterprise.
-fn plan_name(id: &str) -> String {
+pub fn plan_name(id: &str) -> String {
     match id {
         "team" => "Business".into(),
         "business" => "Enterprise".into(),

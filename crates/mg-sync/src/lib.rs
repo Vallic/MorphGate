@@ -10,5 +10,5 @@ pub mod types;
 mod client;
 
 #[cfg(feature = "client")]
-pub use client::{Error, Payment, SyncClient};
+pub use client::{Error, Payment, SyncClient, plan_name};
 pub use types::*;
