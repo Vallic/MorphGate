@@ -336,16 +336,24 @@ We publish `vault-sync/v1` as an OpenAPI 3.1 document plus a conformance test su
 
 ## Plans (optional)
 
-A server may sell plans; how is outside `vault-sync/v1`, and self-hosted servers usually have
-none. A server with plans says so in `features.billing` (`plans_enforced`), and reports each
-account's and organization's `Entitlement` (`plan`, `status`, `expires_at`, `grace_ends_at`, …;
-see the spec). Where plans are enforced:
+A server may sell plans to organizations; how is outside `vault-sync/v1`, and self-hosted servers
+usually have none. A server with plans says so in `features.billing` (`plans_enforced`), and
+reports each organization's `Entitlement` (`plan`, `status`, `expires_at`, `grace_ends_at`, …; see
+the spec). Where plans are enforced, an organization's vaults follow its plan:
 
 | State | Pull | Push |
 | --- | --- | --- |
 | Active or on a trial | Yes | Yes |
 | Ended, within its grace period (`grace_ends_at`) | Yes | Yes, with a notice |
 | Ended after grace | Yes (always: it's their data) | `402 payment_required`, with a `reason` and a `billing_url` |
+
+An account's personal vaults need no plan. A server may limit them instead, and reports the limits
+in `Account.limits` while they apply (`max_items`, `items`, `blobs`). A confirmed seat in an
+organization with a usable plan lifts them. A new item past `max_items` is a per-item rejection
+(`quota_exceeded`): the client keeps it, says how many items wait and why, and tries again on later
+rounds; edits and deletions always go through. With `blobs: false`, uploads to those vaults answer
+`402 upgrade_required` with `feature: blobs` and no `billing_url`: attachments and session logs
+stay on the device.
 
 Users can always pull and export, even after a plan ends. The app shows what the server reports;
 it sells nothing itself.

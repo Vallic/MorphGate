@@ -28,7 +28,8 @@ pub enum Error {
     AccountDeleted,
     #[error("the server lost history this device still needs; a full resync is required")]
     Gone,
-    /// `402`: the account's or organization's plan doesn't cover this.
+    /// `402`: the organization's plan doesn't cover this, or (`upgrade_required`, feature
+    /// `blobs`) Personal doesn't sync it.
     #[error("{}", payment_message(.0))]
     PaymentRequired(Box<Payment>),
     /// `403 totp_setup_required`: the organization's vaults need two-step verification on the
@@ -874,6 +875,12 @@ fn payment_message(p: &Payment) -> String {
         p.plan.as_deref(),
         p.limit,
     );
+    // Personal (an account's own sync, no seat in a team with a plan) keeps attachments and
+    // session logs on the device. Nothing to buy: it says where they are.
+    if code == "upgrade_required" && p.feature.as_deref() == Some("blobs") {
+        return "attachments and session logs don't sync on Personal; they stay on this device"
+            .into();
+    }
     if code == "upgrade_required" {
         return match plan {
             Some(p) => format!("this needs the {} plan", capitalize(p)),
@@ -1007,6 +1014,18 @@ mod tests {
         assert_eq!(
             e("upgrade_required", None, Some("business")),
             "this needs the Business plan"
+        );
+        let blobs = Error::PaymentRequired(Box::new(Payment {
+            code: "upgrade_required".into(),
+            reason: None,
+            billing_url: None,
+            plan: None,
+            feature: Some("blobs".into()),
+            limit: None,
+        }));
+        assert_eq!(
+            blobs.to_string(),
+            "attachments and session logs don't sync on Personal; they stay on this device"
         );
     }
 

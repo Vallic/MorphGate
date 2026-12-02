@@ -628,15 +628,13 @@ export interface SyncTerms {
   privacyUrl: string;
 }
 
-export interface SyncPlan {
-  plan: string;
-  /** trialing, active, grace, lapsed or canceled */
-  status: string | null;
-  expiresAt: string | null;
-  /** While grace: until when it keeps syncing. */
-  graceEndsAt: string | null;
-  /** In grace because a seat in this team covered it and ended (expiresAt: when). */
-  seatTeam: string | null;
+/** What Personal syncs of the account's personal vaults (hosted servers, while no team seat lifts
+ * its limits). */
+export interface SyncLimits {
+  maxItems: number;
+  items: number;
+  /** Attachments and session logs sync; false: they stay on the device. */
+  blobs: boolean;
 }
 
 /** The sync account as the server sees it, and what the server offers for it. */
@@ -651,7 +649,8 @@ export interface SyncAccount {
   emailChange: boolean;
   /** The server has an account portal. */
   portal: boolean;
-  plan: SyncPlan | null;
+  /** Present while Personal's limits apply. */
+  limits: SyncLimits | null;
   /** The server's terms changed since this account accepted them (or it never did). */
   termsToAccept: SyncTerms | null;
 }

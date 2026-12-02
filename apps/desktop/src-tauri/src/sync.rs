@@ -412,6 +412,9 @@ pub(crate) fn emit_status(app: &AppHandle, syncing: bool) {
     );
 }
 
+/// Android and iOS: store builds, which say nothing about plans.
+const MOBILE: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
 /// What kept shared vaults from syncing, as the Sync panel says it: each vault by its name (not
 /// its id), once; a team vault without a plan as the team page says it (the member can't fix it
 /// in their own account).
@@ -428,6 +431,10 @@ fn vault_problems(v: &mg_store::LocalVault, r: &mg_store::sync::SyncReport) -> S
             .and_then(|x| x.org_id.as_ref())
             .and_then(|o| orgs.get(o));
         let line = match (info, org) {
+            // Store builds say nothing about plans.
+            (_, Some(org)) if r.plan_refused.contains(id) && MOBILE => {
+                format!("{org} is locked: its vaults can be read, not changed, for now")
+            }
             (_, Some(org)) if r.plan_refused.contains(id) => {
                 format!("{org} has no plan: its vaults can be read, not changed, until it has one")
             }
@@ -1126,16 +1133,15 @@ fn keep_token(vault: &VaultState, client: &SyncClient) -> Result<(), String> {
     }
 }
 
+/// What Personal syncs of the account's personal vaults (hosted servers, while no team seat
+/// lifts its limits).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PlanView {
-    plan: String,
-    /// `trialing`, `active`, `grace`, `lapsed` or `canceled`.
-    status: Option<String>,
-    expires_at: Option<String>,
-    grace_ends_at: Option<String>,
-    /// Set when a team seat covered it: the team (its grace runs from when the seat ended).
-    seat_team: Option<String>,
+pub struct LimitsView {
+    max_items: u32,
+    items: u32,
+    /// Attachments and session logs sync; `false`: they stay on the device.
+    blobs: bool,
 }
 
 #[derive(Serialize)]
@@ -1151,7 +1157,7 @@ pub struct AccountView {
     email_change: bool,
     /// The server has an account portal ("Manage account").
     portal: bool,
-    plan: Option<PlanView>,
+    limits: Option<LimitsView>,
     /// The server's terms, when this account hasn't accepted their current version.
     terms_to_accept: Option<TermsView>,
 }
@@ -1197,14 +1203,10 @@ pub async fn sync_account(
             .billing
             .as_ref()
             .is_some_and(|b| b.web_session),
-        plan: account.entitlement.map(|e| PlanView {
-            plan: e.plan,
-            status: e.status,
-            expires_at: e.expires_at,
-            grace_ends_at: e.grace_ends_at,
-            seat_team: (e.source.as_deref() == Some("team_seat"))
-                .then_some(e.team)
-                .flatten(),
+        limits: account.limits.map(|l| LimitsView {
+            max_items: l.max_items,
+            items: l.items,
+            blobs: l.blobs,
         }),
         terms_to_accept: caps
             .features

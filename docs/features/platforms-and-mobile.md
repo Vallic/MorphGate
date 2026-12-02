@@ -86,7 +86,7 @@ The device's `platform` sent to the sync server is `linux`, `macos`, `windows`, 
 | openconnect in the VPN type picker | `VpnPanel.tsx` | Cannot run the `openconnect` program ("openconnect VPNs work in the desktop app: phones and tablets can't run the openconnect program") |
 | **Import…** and **Clouds…** on the hosts page; **Add AWS** and the other CLI providers | `Lists.tsx`, `CloudPage.tsx` | Import reads local files of other clients; cloud CLIs are programs |
 | Updates section in About | `AboutPanel.tsx` | The store updates the app |
-| **Manage account ↗**, **Choose a plan ↗**, **Upgrade**, the plan line's portal link | `SyncPanel.tsx`, `TeamsPanel.tsx`, `Attachments.tsx`, `SessionLogs.tsx` | Store rules (App Store 3.1.3, Google Play's payments policy): no pointing at buying outside the store. The sync client drops "in the account portal" from payment errors too (`STORE_BUILD` in `crates/mg-sync/src/client.rs`) |
+| **Manage account ↗**, **Choose a plan ↗**, **Upgrade**, a team's plan line, **New team** | `SyncPanel.tsx`, `TeamsPanel.tsx`, `Attachments.tsx`, `SessionLogs.tsx`, `VaultField.tsx` | Store rules (App Store 3.1.3, Google Play's payments policy): no pointing at buying outside the store. The sync client drops "in the account portal" from payment errors too (`STORE_BUILD` in `crates/mg-sync/src/client.rs`) |
 
 A host that needs one of these (an agent, a proxy command, an AWS or Google Cloud route) on itself or its first jump host shows a **desktop** chip, and its sheet says "Desktop only." with the reason from `desktopOnly()` in `RouteBar.tsx`, with **Connect** and **Files** disabled. Text the iOS app shows never names Google Play or Android (`onIos`; App Store 2.3.10).
 

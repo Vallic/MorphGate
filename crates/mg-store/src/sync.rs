@@ -246,7 +246,9 @@ pub struct SyncReport {
     pub pushed: usize,
     pub conflicts: usize,
     pub rejected: Vec<String>,
-    /// Shared vaults that couldn't sync this round (the personal vault fails the whole round).
+    /// Vaults that couldn't (wholly) sync this round: shared vaults that failed (the personal
+    /// vault failing fails the whole round), and any vault whose new items the server had no
+    /// room for.
     pub vault_errors: Vec<(String, String)>,
     /// Of those, the ones refused for want of a plan (their organization's lapsed or ended).
     pub plan_refused: Vec<String>,
@@ -1192,6 +1194,9 @@ async fn sync_vault<R: Remote>(
 
     // Push; a conflict applies the server copy, and the conflict copy goes out next round.
     let mut rejected: HashSet<String> = HashSet::new();
+    // New items the server has no room for (`quota_exceeded`): they stay here, and the vault
+    // says so once, with the server's reason. Next round tries them again.
+    let mut full: Option<(usize, String)> = None;
     for _ in 0..4 {
         let batch = with(vault, |v| v.outgoing(vault_id, MAX_PUSH, &rejected))?;
         if batch.is_empty() {
@@ -1215,7 +1220,11 @@ async fn sync_vault<R: Remote>(
                     // The vault has a newer key than this copy: re-seal and send it again.
                     PushOutcome::Rejected { id, code, .. }
                         if code == "stale_key" && v.reseal(vault_id, &id)? => {}
-                    PushOutcome::Rejected { id, reason, .. } => {
+                    PushOutcome::Rejected { id, code, reason } => {
+                        if code == "quota_exceeded" {
+                            let (n, _) = full.get_or_insert((0, reason.clone()));
+                            *n += 1;
+                        }
                         report.rejected.push(format!("{id}: {reason}"));
                         rejected.insert(id);
                     }
@@ -1223,6 +1232,13 @@ async fn sync_vault<R: Remote>(
             }
             Ok(())
         })?;
+    }
+    if let Some((n, reason)) = full {
+        let items = if n == 1 { "item stays" } else { "items stay" };
+        report.vault_errors.push((
+            vault_id.to_owned(),
+            format!("{n} new {items} on this device: {reason}"),
+        ));
     }
     Ok(())
 }
@@ -1251,6 +1267,8 @@ mod tests {
         pulls: AtomicI64,
         /// Drop the envelope a deletion carries, as servers from before signed deletions do.
         drops_deletion_envelopes: std::sync::atomic::AtomicBool,
+        /// Live items the server takes, as Personal's item limit does.
+        max_items: Mutex<Option<usize>>,
     }
 
     impl Fake {
@@ -1281,12 +1299,25 @@ mod tests {
 
         fn push_now(&self, items: Vec<Outgoing>) -> Vec<PushOutcome> {
             let mut store = self.items.lock().unwrap();
+            let max = *self.max_items.lock().unwrap();
             items
                 .into_iter()
                 .map(|o| match store.get(&o.id) {
                     Some(cur) if cur.rev != o.base_rev => PushOutcome::Conflict {
                         current: cur.clone(),
                     },
+                    cur if max.is_some_and(|max| {
+                        !o.deleted
+                            && cur.is_none_or(|c| c.deleted)
+                            && store.values().filter(|i| !i.deleted).count() >= max
+                    }) =>
+                    {
+                        PushOutcome::Rejected {
+                            id: o.id,
+                            code: "quota_exceeded".into(),
+                            reason: format!("Personal sync holds up to {} items", max.unwrap()),
+                        }
+                    }
                     _ => {
                         let rev = self.head.fetch_add(1, Ordering::SeqCst) + 1;
                         let envelope =
@@ -1506,6 +1537,41 @@ mod tests {
 
     async fn sync(v: &Mutex<LocalVault>, server: &Fake) -> SyncReport {
         sync_once(v, server).await.unwrap()
+    }
+
+    /// New items past the server's item limit stay on the device, the vault says how many and
+    /// why, and they go up once there is room; edits still sync.
+    #[tokio::test]
+    async fn items_past_the_limit_stay_here_and_say_so() {
+        let (a, _) = two_devices();
+        let server = Fake::default();
+        let first = a.lock().unwrap().upsert(None, host("one")).unwrap().id;
+        sync(&a, &server).await;
+        let live = server.items.lock().unwrap().len();
+        *server.max_items.lock().unwrap() = Some(live + 1);
+        for label in ["two", "three", "four"] {
+            a.lock().unwrap().upsert(None, host(label)).unwrap();
+        }
+        let r = sync(&a, &server).await;
+        assert_eq!(r.pushed, 1);
+        assert_eq!(r.vault_errors.len(), 1);
+        assert_eq!(
+            r.vault_errors[0].1,
+            format!(
+                "2 new items stay on this device: Personal sync holds up to {} items",
+                live + 1
+            )
+        );
+        // An edit isn't a new item.
+        a.lock().unwrap().upsert(Some(&first), host("uno")).unwrap();
+        let r = sync(&a, &server).await;
+        assert_eq!(r.pushed, 1);
+        assert_eq!(r.vault_errors.len(), 1, "the two still wait");
+
+        *server.max_items.lock().unwrap() = None;
+        let r = sync(&a, &server).await;
+        assert_eq!(r.pushed, 2);
+        assert!(r.vault_errors.is_empty());
     }
 
     /// A vault the server lists at the revision this device has isn't pulled; one that moved on

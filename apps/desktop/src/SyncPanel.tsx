@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ago,
-  dateText,
   platformName,
   errorText,
   isTotpRequired,
@@ -12,7 +11,7 @@ import {
   type SsoNeed,
   type SyncAccount,
   type SyncDevice,
-  type SyncPlan,
+  type SyncLimits,
   type SyncServer,
   type SyncStatus,
   type SyncTerms,
@@ -597,31 +596,14 @@ function Join({
   );
 }
 
-const day = (iso: string | null) => (iso ? dateText(iso) : "");
-
-function planText(p: SyncPlan): string {
-  const name = p.plan === "personal" ? "Hosted sync" : p.plan;
-  switch (p.status) {
-    case "trialing":
-      return `Free trial until ${day(p.expiresAt)}`;
-    case "active":
-      return `${name}, renews ${day(p.expiresAt)}`;
-    case "grace": {
-      const until = p.graceEndsAt ? `until ${day(p.graceEndsAt)}` : "for a few days";
-      return p.seatTeam
-        ? `Your seat in ${p.seatTeam} ended ${day(p.expiresAt)}; hosted sync keeps working ${until}`
-        : `${name} ended ${day(p.expiresAt)}; still syncing ${until}`;
-    }
-    case "lapsed":
-    case "canceled":
-      return `${name} ended ${day(p.expiresAt)}`;
-    default:
-      return name;
-  }
+/** Personal's limits, as the account's line says them: nothing about buying. */
+function limitsText(l: SyncLimits): string {
+  const items = `${l.items} of ${l.maxItems} items synced`;
+  return l.blobs ? items : `${items}. Attachments and session logs stay on this device.`;
 }
 
-/** Plan, two-step verification, email and the account portal: whatever the server offers. Loads
- * again after each sync round (`round`): a plan bought or ended meanwhile shows. */
+/** Personal's limits, two-step verification, email and the account portal: whatever the server
+ * offers. Loads again after each sync round (`round`): the item count follows. */
 function Account({
   round,
   totpRequired,
@@ -665,16 +647,16 @@ function Account({
   if (!account) return error ? <p className="error">{error}</p> : null;
   // Asked to turn it on, but it's on already (from another device, say).
   const shown = mode === "totp-on" && account.totpEnabled ? "" : mode;
-  const facts = account.plan || account.emailVerified === false || account.totp;
+  const facts = account.limits || account.emailVerified === false || account.totp;
   return (
     <div className="stack">
       <h2 className="section-title">Account</h2>
       {facts && (
         <dl className="facts">
-          {account.plan && (
+          {account.limits && (
             <>
-              <dt>Plan</dt>
-              <dd>{planText(account.plan)}</dd>
+              <dt>Personal</dt>
+              <dd>{limitsText(account.limits)}</dd>
             </>
           )}
           {account.emailVerified === false && (
@@ -911,8 +893,8 @@ function DeleteAccount({
       }}
     >
       <p className="warn">
-        Deletes {email} from the sync server with everything it keeps for it: the synced copy of your vault, your devices, your
-        team memberships and any subscription. This can't be undone.
+        Deletes {email} from the sync server with everything it keeps for it: the synced copy of your vault, your devices
+        and team memberships. This can't be undone.
       </p>
       <p className="hint">
         This device keeps its vault, with sync off; items from team vaults leave it. Your other devices stop syncing and keep what

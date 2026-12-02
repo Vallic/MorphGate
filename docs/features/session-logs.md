@@ -61,7 +61,8 @@ Each sync round, for every vault this device can write to, pending blobs go up b
 | Upload answer | Result |
 | --- | --- |
 | `201`, or `200` for bytes already stored | `uploaded` |
-| `402 upgrade_required` | `failed`: "this needs the {Plan} plan" (from `plan`), with the `billing_url` for the **Upgrade** button |
+| `402 upgrade_required` | `failed`: "this needs the {Plan} plan" (from `plan`), with the `billing_url` for the **Upgrade** button (desktop) |
+| `402 upgrade_required`, `feature: blobs` | `failed`: "attachments and session logs don't sync on Personal; they stay on this device", no **Upgrade** (a personal vault on a server that limits it, [Sync](sync.md#personal-limits-plans-and-payment-errors)) |
 | Other `402` | `failed`, with the app's wording of the refusal ("the trial has ended…", "the plan has lapsed…") and no **Upgrade** |
 | `400`, `403`, `413` (`too_large`, `quota_exceeded`) | `failed`, with the server's message |
 | `404`, `405` (a server without blobs) | `failed`: "the sync server doesn't store session logs" |

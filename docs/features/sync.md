@@ -212,7 +212,7 @@ From the code's own statement: the server copy always wins for an item id, and a
 
 The copy's name gets " (conflict)" appended: a host's or key's label, a snippet's or group's name, a session log's title, and so on. An attachment gets it before the extension (`notes (conflict).txt`) so it still opens. The number of conflicts isn't shown; `vault-changed` refreshes the lists.
 
-## Plans and payment errors
+## Personal limits, plans and payment errors
 
 Only a server with plans (such as morphgate.com) sends these; how it sells them is outside `vault-sync/v1` ([spec](../sync-crypto-spec.md#plans-optional)). A `402` becomes `Error::PaymentRequired(Payment)` with `code`, `reason`, `billing_url`, `plan`, `feature` and `limit`. Its message (`payment_message`):
 
@@ -221,6 +221,7 @@ Only a server with plans (such as morphgate.com) sends these; how it sells them 
 | `reason: trial_ended` | the trial has ended: choose a plan in the account portal | the trial has ended |
 | `reason: lapsed` | the plan has lapsed: renew it in the account portal | the plan has lapsed |
 | `seats_exceeded` | every seat of the organization's plan is taken: the owner can add seats in the account portal | every seat of the organization's plan is taken |
+| `upgrade_required`, `feature: blobs` | attachments and session logs don't sync on Personal; they stay on this device | the same |
 | `upgrade_required` | this needs the {Plan} plan (or "this needs a higher plan") | the same |
 | `team_limit` | you own {a team, or n teams} without a plan: choose a plan for one of them, or delete one, before creating another | …the most you can: delete one before creating another |
 | anything else | subscription inactive | the same |
@@ -229,22 +230,18 @@ Store builds leave out where plans are bought because the stores don't allow poi
 
 | Where | What the user sees |
 | --- | --- |
-| Pushing to the personal vault | The round fails: the panel shows "sync server: the trial has ended: choose a plan in the account portal" and the sidebar **Sync problem**. The pull ran first, so other devices' changes still arrive, and local changes wait, dirty |
-| Pushing to a team's vault | "{team} has no plan: its vaults can be read, not changed, until it has one"; the other vaults go on |
-| Uploading a blob | That blob is marked failed with the reason (and `billing_url` for `upgrade_required`); session logs and attachments show it, other uploads go on. See [Session logs](session-logs.md) |
+| Pushing to a team's vault | "{team} has no plan: its vaults can be read, not changed, until it has one" (iOS and Android: "{team} is locked: its vaults can be read, not changed, for now"); the other vaults go on |
+| Uploading a blob | That blob is marked failed with the reason (and `billing_url` for `upgrade_required`, when the server sends one); session logs and attachments show it, other uploads go on. See [Session logs](session-logs.md) |
 | Creating a team | `team_limit`, shown in Teams with **Choose a plan ↗** ([Teams](teams.md#plans)) |
 
-The **Account** section shows the account's plan when the server sends one (`entitlement`). The name is the server's, with `personal` shown as "Hosted sync":
+An account's personal vaults need no plan. Using the app without sync (Local) has no limits; a server may limit what an account's own sync (Personal) holds, and sends `limits` on the account while they apply (`AccountLimits`: `max_items`, `items`, `blobs`). On morphgate.com, Personal is 100 items across the personal vaults, without attachments or session logs; a confirmed seat in a team with a plan lifts both.
 
-| `status` | **Plan** line |
+| Limit | What happens |
 | --- | --- |
-| `trialing` | Free trial until {expires} |
-| `active` | {name}, renews {expires} |
-| `grace` | {name} ended {expires}; still syncing until {grace end} ("for a few days" without a date) |
-| `grace` from a team seat (`source: team_seat`) | Your seat in {team} ended {expires}; hosted sync keeps working until {grace end} |
-| `lapsed`, `canceled` | {name} ended {expires} |
+| A new item past `max_items` | The server rejects that item (`quota_exceeded`); edits and deletions still go through. The round goes on, the item stays on this device, dirty, and is tried again each round. The vault's problem says "{n} new items stay on this device: {the server's reason}" (as "Your vault: …" in the panel, and **Sync problem** in the sidebar) until there is room |
+| `blobs: false` | Attachment and session log uploads to personal vaults are refused (`402 upgrade_required`, `feature: blobs`, no `billing_url`): marked failed, with the message above and no **Upgrade** |
 
-The section loads again after every round, so a plan bought in the browser shows without a restart.
+The **Account** section shows a **Personal** line when the server sends `limits`: "{items} of {max} items synced", plus "Attachments and session logs stay on this device." when `blobs` is false (`limitsText`). It loads again after every round, so the count follows.
 
 ## What the window shows
 
