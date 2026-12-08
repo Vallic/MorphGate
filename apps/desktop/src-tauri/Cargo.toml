@@ -23,7 +23,7 @@ keyring = "4.2.0"
 plist = "1.10.1"
 quick-xml = "0.42.0"
 mg-vpn.workspace = true
-qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
+qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.11.0"
