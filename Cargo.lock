@@ -3339,7 +3339,7 @@ dependencies = [
  "thiserror 2.0.21",
  "windows 0.101.0",
  "windows-core 0.101.0",
- "windows-future 0.3.2",
+ "windows-future 0.101.0",
  "zbus",
 ]
 
